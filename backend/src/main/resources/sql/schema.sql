@@ -1,0 +1,27 @@
+CREATE TABLE IF NOT EXISTS orders (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_code TEXT    NOT NULL,
+    order_line TEXT,
+    work_code  TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_order_code ON orders (order_code);
+
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE,
+    password      TEXT    NOT NULL,
+    role          TEXT    NOT NULL DEFAULT 'ADMIN',
+    email         TEXT,
+    department    TEXT,
+    job_title     TEXT,
+    status        TEXT,
+    location      TEXT,
+    joined_at     TEXT,
+    last_login_at TEXT,
+    created_at    TEXT,
+    updated_at    TEXT
+);
+

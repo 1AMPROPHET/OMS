@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+target/
+
+# Logs
+*.log
+logs/
+
+# Local screenshots
+.screenshots/
+
+# Trae MCP config contains personal tokens
+.trae/mcp.json
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
