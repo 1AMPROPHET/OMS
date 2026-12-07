@@ -7,3 +7,7 @@ export function fetchUsers({ current, size, keyword, sortBy, sortDirection }) {
   if (sortDirection) params.sortDirection = sortDirection
   return alova.Get('/api/users', { params })
 }
+
+export function updateUserRole(id, role) {
+  return alova.Put(`/api/users/${id}/role`, { role })
+}

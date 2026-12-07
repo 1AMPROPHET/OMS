@@ -1,2 +1,3 @@
 export { login } from './auth'
-export { fetchUsers } from './users'
+export { createRole, deleteRole, fetchRoles, updateRoleMenus } from './roles'
+export { fetchUsers, updateUserRole } from './users'

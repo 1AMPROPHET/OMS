@@ -1,0 +1,144 @@
+package com.oms.backend.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.oms.backend.dto.RoleCreateRequest;
+import com.oms.backend.dto.RoleView;
+import com.oms.backend.entity.Role;
+import com.oms.backend.entity.User;
+import com.oms.backend.mapper.RoleMapper;
+import com.oms.backend.mapper.UserMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class RoleService {
+
+    public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_USER = "USER";
+    public static final String ROLE_GUEST = "GUEST";
+
+    /** 菜单标识，顺序与前端侧边栏一致 */
+    public static final List<String> MENU_KEYS = List.of(
+            "overview", "order", "material", "upload", "account", "role", "setting");
+
+    private static final Map<String, List<String>> DEFAULT_MENUS;
+
+    static {
+        Map<String, List<String>> defaults = new LinkedHashMap<>();
+        defaults.put(ROLE_ADMIN, MENU_KEYS);
+        defaults.put(ROLE_USER, List.of(
+                "overview", "order", "material", "upload", "account", "setting"));
+        defaults.put(ROLE_GUEST, List.of("overview", "setting"));
+        DEFAULT_MENUS = defaults;
+    }
+
+    private final RoleMapper roleMapper;
+    private final UserMapper userMapper;
+
+    /** 为缺失的内置角色写入默认菜单权限，已存在的不覆盖 */
+    public void initDefaults() {
+        DEFAULT_MENUS.forEach((code, menus) -> {
+            if (roleMapper.selectById(code) == null) {
+                Role role = new Role();
+                role.setCode(code);
+                role.setName("");
+                role.setDescription("");
+                role.setMenus(String.join(",", menus));
+                role.setBuiltIn(true);
+                roleMapper.insert(role);
+            }
+        });
+    }
+
+    public List<RoleView> list() {
+        initDefaults();
+        return roleMapper.selectList(Wrappers.<Role>query()
+                        .orderByDesc("built_in")
+                        .orderByAsc("created_at")
+                        .orderByAsc("code"))
+                .stream()
+                .map(this::toView)
+                .toList();
+    }
+
+    /** 判断角色编码是否存在 */
+    public boolean exists(String code) {
+        return roleMapper.selectById(code == null ? "" : code.trim().toUpperCase()) != null;
+    }
+
+    public RoleView create(RoleCreateRequest request) {
+        String name = request.getName() == null ? "" : request.getName().trim();
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("角色名称不能为空");
+        }
+        Long duplicated = roleMapper.selectCount(
+                Wrappers.<Role>lambdaQuery().eq(Role::getName, name));
+        if (duplicated != null && duplicated > 0) {
+            throw new IllegalArgumentException("角色名称已存在");
+        }
+
+        Role role = new Role();
+        role.setCode("ROLE_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 8).toUpperCase());
+        role.setName(name);
+        role.setDescription(request.getDescription() == null ? "" : request.getDescription().trim());
+        role.setMenus(String.join(",", filterMenus(request.getMenus())));
+        role.setBuiltIn(false);
+        roleMapper.insert(role);
+        return toView(role);
+    }
+
+    public RoleView update(String code, List<String> menus) {
+        Role role = roleMapper.selectById(code == null ? "" : code.trim().toUpperCase());
+        if (role == null) {
+            throw new IllegalArgumentException("角色不存在: " + code);
+        }
+        // 管理员始终拥有全部菜单权限
+        List<String> effective = ROLE_ADMIN.equals(role.getCode()) ? MENU_KEYS : filterMenus(menus);
+        role.setMenus(String.join(",", effective));
+        roleMapper.updateById(role);
+        return toView(role);
+    }
+
+    public void delete(String code) {
+        Role role = roleMapper.selectById(code == null ? "" : code.trim().toUpperCase());
+        if (role == null) {
+            throw new IllegalArgumentException("角色不存在: " + code);
+        }
+        if (Boolean.TRUE.equals(role.getBuiltIn())) {
+            throw new IllegalArgumentException("内置角色不可删除");
+        }
+        Long used = userMapper.selectCount(
+                Wrappers.<User>lambdaQuery().eq(User::getRole, role.getCode()));
+        if (used != null && used > 0) {
+            throw new IllegalArgumentException("该角色下仍有账号，无法删除");
+        }
+        roleMapper.deleteById(role.getCode());
+    }
+
+    private List<String> filterMenus(List<String> menus) {
+        if (menus == null) {
+            return List.of();
+        }
+        return MENU_KEYS.stream().filter(menus::contains).toList();
+    }
+
+    private RoleView toView(Role role) {
+        List<String> saved = role.getMenus() == null || role.getMenus().isBlank()
+                ? List.of()
+                : Arrays.asList(role.getMenus().split(","));
+        return new RoleView(
+                role.getCode(),
+                role.getName() == null ? "" : role.getName(),
+                role.getDescription() == null ? "" : role.getDescription(),
+                MENU_KEYS.stream().filter(saved::contains).toList(),
+                Boolean.TRUE.equals(role.getBuiltIn()));
+    }
+}

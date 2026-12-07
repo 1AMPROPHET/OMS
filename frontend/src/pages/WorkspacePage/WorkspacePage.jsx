@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Button, ListBox, Tooltip } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -8,9 +8,13 @@ import IconOrder from '~icons/solar/cart-3-linear'
 import IconMaterial from '~icons/solar/box-linear'
 import IconUpload from '~icons/solar/upload-linear'
 import IconAccount from '~icons/solar/user-circle-linear'
+import IconRole from '~icons/solar/users-group-rounded-linear'
 import IconSetting from '~icons/solar/settings-linear'
+import { fetchRoles } from '../../api'
 import SidebarCollapseToggle from '../../components/SidebarCollapseToggle/SidebarCollapseToggle'
 import TopBar from '../../components/TopBar/TopBar'
+import Loading from '../../components/Loading/Loading'
+import { DEFAULT_ROLE_MENUS, normalizeRole } from '../../constants/menuPermissions'
 
 const menuDefs = [
   { key: 'overview', icon: IconOverview },
@@ -18,6 +22,7 @@ const menuDefs = [
   { key: 'material', icon: IconMaterial },
   { key: 'upload', icon: IconUpload },
   { key: 'account', icon: IconAccount },
+  { key: 'role', icon: IconRole },
   { key: 'setting', icon: IconSetting },
 ]
 
@@ -28,7 +33,24 @@ export default function WorkspacePage({ user, onLogout }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = useState(false)
+  // null 表示权限尚未加载完成，此时先不做拦截
+  const [allowedMenus, setAllowedMenus] = useState(null)
   const section = pathname.split('/')[2]
+
+  const loadPermissions = useCallback(async () => {
+    const roleCode = normalizeRole(user?.role)
+    try {
+      const roles = await fetchRoles()
+      const matched = roles?.find((role) => role.code === roleCode)
+      setAllowedMenus(matched?.menus ?? DEFAULT_ROLE_MENUS[roleCode] ?? menuKeys)
+    } catch {
+      setAllowedMenus(DEFAULT_ROLE_MENUS[roleCode] ?? menuKeys)
+    }
+  }, [user?.role])
+
+  useEffect(() => {
+    loadPermissions()
+  }, [loadPermissions])
 
   // 工作台禁止页面整体滚动
   useEffect(() => {
@@ -37,14 +59,32 @@ export default function WorkspacePage({ user, onLogout }) {
     return () => root.classList.remove('no-page-scroll')
   }, [])
 
+  const allowedSet = new Set(allowedMenus ?? menuKeys)
+  const visibleMenus = menuDefs.filter((item) => allowedSet.has(item.key))
+
   if (!menuKeys.includes(section)) {
     return <Navigate replace to="/workspace/overview" />
+  }
+
+  if (allowedMenus && visibleMenus.length === 0) {
+    return (
+      <div className="app-shell">
+        <TopBar fullWidth user={user} />
+        <main className="workspace-main">
+          <p className="mt-8 text-sm text-foreground/50">{t('workspace.noPermission')}</p>
+        </main>
+      </div>
+    )
+  }
+
+  if (allowedMenus && !allowedSet.has(section)) {
+    return <Navigate replace to={`/workspace/${visibleMenus[0].key}`} />
   }
 
   const activeLabel = t(`workspace.menu.${section}`)
 
   return (
-    <div className="app-shell">
+    <div className="app-shell relative">
       <TopBar fullWidth user={user} />
 
       <div className="workspace-layout">
@@ -65,7 +105,7 @@ export default function WorkspacePage({ user, onLogout }) {
                 if (key) navigate(`/workspace/${key}`)
               }}
             >
-              {menuDefs.map(({ key, icon: Icon }) => {
+              {visibleMenus.map(({ key, icon: Icon }) => {
                 const label = t(`workspace.menu.${key}`)
                 return (
                   <ListBox.Item
@@ -141,9 +181,13 @@ export default function WorkspacePage({ user, onLogout }) {
             </span>
           </div>
 
-          <Outlet />
+          <Outlet context={{ refreshPermissions: loadPermissions }} />
         </main>
       </div>
+
+      {allowedMenus === null ? (
+        <Loading label={t('table.loading')} overlay size="lg" />
+      ) : null}
     </div>
   )
 }

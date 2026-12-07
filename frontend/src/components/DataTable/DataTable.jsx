@@ -10,7 +10,6 @@ import {
   SearchField,
   Select,
   Separator,
-  Spinner,
 } from '@heroui/react'
 import { DataGrid } from '@heroui-pro/react/data-grid'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +21,7 @@ import IconPinNone from '~icons/solar/close-circle-linear'
 import IconPinRight from '~icons/solar/alt-arrow-right-linear'
 import IconSort from '~icons/solar/sort-vertical-linear'
 import IconRefresh from '~icons/solar/refresh-linear'
+import Loading from '../Loading/Loading'
 
 const ALL = '__all__'
 
@@ -578,18 +578,7 @@ export default function DataTable({
 
       <div className="data-table relative">
         {isBusy && visibleRows.length > 0 ? (
-          <div
-            aria-busy="true"
-            className="absolute inset-0 z-10 flex items-start justify-center rounded-xl bg-black/5 pt-24 backdrop-blur-[2px]"
-          >
-            <div
-              className="flex items-center gap-2 rounded-full border border-separator bg-[var(--glass-pinned-surface)] px-4 py-2 text-sm text-foreground/70 shadow-lg"
-              role="status"
-            >
-              <Spinner size="sm" />
-              {t('table.loading')}
-            </div>
-          </div>
+          <Loading label={t('table.loading')} overlay />
         ) : null}
       <DataGrid
         allowsColumnResize
@@ -701,7 +690,7 @@ export default function DataTable({
         getRowId={rowKey}
         renderEmptyState={() => (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-foreground/50">
-            {loading ? <Spinner size="sm" /> : null}
+            {loading ? <Loading size="sm" /> : null}
             <span>{loading ? t('table.loading') : emptyContent ?? t('table.empty')}</span>
           </div>
         )}

@@ -25,3 +25,13 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at    TEXT
 );
 
+CREATE TABLE IF NOT EXISTS roles (
+    code        TEXT PRIMARY KEY,
+    name        TEXT    NOT NULL DEFAULT '',
+    description TEXT    NOT NULL DEFAULT '',
+    menus       TEXT    NOT NULL DEFAULT '',
+    built_in    INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT,
+    updated_at  TEXT
+);
+

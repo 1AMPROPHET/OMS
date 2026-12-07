@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import AccountSection from '../pages/AccountSection/AccountSection'
 import HomePage from '../pages/HomePage/HomePage'
 import LoginPage from '../pages/LoginPage/LoginPage'
+import RoleSection from '../pages/RoleSection/RoleSection'
 import WorkspacePage from '../pages/WorkspacePage/WorkspacePage'
 import WorkspaceSection from '../pages/WorkspaceSection/WorkspaceSection'
 
@@ -60,6 +61,7 @@ export default function AppRouter() {
       >
         <Route element={<Navigate replace to="/workspace/overview" />} index />
         <Route element={<AccountSection />} path="account" />
+        <Route element={<RoleSection />} path="role" />
         <Route element={<WorkspaceSection />} path=":section" />
       </Route>
       <Route

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Avatar, Chip } from '@heroui/react'
+import { Avatar, Chip, ListBox, Select } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
 import IconCalendar from '~icons/solar/calendar-linear'
-import { fetchUsers } from '../../api'
+import { fetchRoles, fetchUsers, updateUserRole } from '../../api'
 import DataTable from '../../components/DataTable/DataTable'
 
 const statusColorMap = {
@@ -11,8 +11,13 @@ const statusColorMap = {
   Inactive: 'danger',
 }
 
+const BUILT_IN_ROLES = ['ADMIN', 'USER', 'GUEST']
+
 export default function AccountSection() {
   const { t } = useTranslation()
+  const [roles, setRoles] = useState([])
+  const [updatingId, setUpdatingId] = useState(null)
+  const [roleError, setRoleError] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [keyword, setKeyword] = useState('')
@@ -42,6 +47,51 @@ export default function AccountSection() {
     load()
   }, [load])
 
+  // 角色选项来自角色配置表，用于账号角色分配
+  useEffect(() => {
+    fetchRoles()
+      .then((list) => setRoles(list ?? []))
+      .catch(() => setRoles([]))
+  }, [])
+
+  const roleName = (code) => {
+    if (!code) return ''
+    const matched = roles.find((role) => role.code === code)
+    if (matched?.name) return matched.name
+    return BUILT_IN_ROLES.includes(code) ? t(`role.names.${code}`) : code
+  }
+
+  const roleOptions = (current) => {
+    const options = roles.map((role) => ({
+      code: role.code,
+      label: roleName(role.code),
+    }))
+    // 兼容历史角色值（如 OPERATOR），保证当前值可正常展示与切换
+    if (current && !options.some((option) => option.code === current)) {
+      options.push({ code: current, label: current })
+    }
+    return options
+  }
+
+  const changeRole = async (user, role) => {
+    if (!role || role === user.role) return
+    setUpdatingId(user.id)
+    setRoleError('')
+    try {
+      const updated = await updateUserRole(user.id, role)
+      setData((previous) => ({
+        ...previous,
+        records: previous.records.map((row) =>
+          row.id === user.id ? { ...row, role: updated?.role ?? role } : row,
+        ),
+      }))
+    } catch {
+      setRoleError(t('role.saveFailed'))
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
   const columns = [
     {
       id: 'id',
@@ -67,9 +117,39 @@ export default function AccountSection() {
           </Avatar>
           <div className="flex flex-col">
             <span className="text-sm font-medium">{item.username}</span>
-            <span className="text-xs text-foreground/50">{item.role}</span>
+            <span className="text-xs text-foreground/50">{roleName(item.role)}</span>
           </div>
         </div>
+      ),
+    },
+    {
+      id: 'role',
+      header: t('account.role'),
+      accessorKey: 'role',
+      minWidth: 170,
+      allowsSorting: true,
+      cell: (item) => (
+        <Select
+          aria-label={t('account.role')}
+          className="w-40"
+          isDisabled={updatingId === item.id}
+          selectedKey={item.role}
+          onSelectionChange={(key) => changeRole(item, String(key))}
+        >
+          <Select.Trigger className="h-8 text-sm">
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox className="text-sm">
+              {roleOptions(item.role).map((option) => (
+                <ListBox.Item id={option.code} key={option.code} textValue={option.label}>
+                  {option.label}
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       ),
     },
     { id: 'email', header: t('account.email'), accessorKey: 'email', minWidth: 240, allowsSorting: true },
@@ -143,6 +223,7 @@ export default function AccountSection() {
 
   return (
     <div className="mt-8">
+      {roleError ? <p className="mb-3 text-sm text-danger">{roleError}</p> : null}
       <DataTable
         ariaLabel={t('workspace.menu.account')}
         columns={columns}

@@ -27,6 +27,8 @@ export default defineConfig({
     ],
   },
   server: {
+    // 同时监听 IPv4，避免浏览器访问 127.0.0.1 时连不上
+    host: '0.0.0.0',
     proxy: {
       '/api': 'http://localhost:8080',
     },

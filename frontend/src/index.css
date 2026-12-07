@@ -22,7 +22,8 @@ html.glass-dark {
 html.glass-light {
   --sidebar-surface: color-mix(in oklab, var(--glass-pinned-surface) 92%, var(--foreground) 8%);
   --sidebar-border: color-mix(in oklab, var(--foreground) 12%, transparent);
-  --sidebar-shadow: 0 1px 2px oklch(0% 0 0 / 0.05);
+  --sidebar-shadow: 0 2px 10px -4px oklch(0% 0 0 / 0.14), 0 1px 2px oklch(0% 0 0 / 0.06);
+  --card-shadow: 0 2px 10px -4px oklch(0% 0 0 / 0.14), 0 1px 2px oklch(0% 0 0 / 0.06);
   --header-surface: color-mix(in oklab, var(--glass-pinned-surface) 93%, var(--foreground) 7%);
   --header-border: color-mix(in oklab, var(--foreground) 12%, transparent);
   --header-shadow: 0 8px 24px -24px oklch(0% 0 0 / 0.35);
@@ -39,6 +40,7 @@ html.glass-dark {
   --sidebar-surface: var(--surface);
   --sidebar-border: var(--separator);
   --sidebar-shadow: none;
+  --card-shadow: none;
   --header-surface: var(--surface);
   --header-border: var(--separator);
   --header-shadow: none;
@@ -56,7 +58,7 @@ html.glass-light .data-table {
   border: 1px solid var(--sidebar-border);
   border-radius: 0.75rem;
   background: var(--sidebar-surface);
-  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.05);
+  box-shadow: var(--sidebar-shadow);
   overflow: hidden;
 }
 
@@ -271,5 +273,100 @@ html.no-page-scroll {
 @media (prefers-reduced-motion: reduce) {
   .marquee-track {
     animation: none;
+  }
+}
+
+/* 通用加载态：HeroUI Pro 暂无 wave Loader，这里按其视觉规范自实现 */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: var(--accent);
+}
+
+.loading__wave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--loading-gap, 4px);
+  height: var(--loading-height, 26px);
+}
+
+.loading__bar {
+  width: var(--loading-bar-width, 4px);
+  height: 100%;
+  border-radius: 9999px;
+  background-color: currentColor;
+  transform-origin: center;
+  animation: loading-wave 1s ease-in-out infinite;
+}
+
+.loading__bar:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.loading__bar:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.loading__bar:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.loading__bar:nth-child(5) {
+  animation-delay: 0.4s;
+}
+
+.loading__label {
+  font-size: 0.75rem;
+  color: var(--foreground);
+  opacity: 0.55;
+}
+
+.loading--sm {
+  --loading-height: 16px;
+  --loading-bar-width: 3px;
+  --loading-gap: 3px;
+}
+
+.loading--md {
+  --loading-height: 26px;
+  --loading-bar-width: 4px;
+  --loading-gap: 4px;
+}
+
+.loading--lg {
+  --loading-height: 38px;
+  --loading-bar-width: 5px;
+  --loading-gap: 5px;
+}
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border-radius: inherit;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes loading-wave {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+    opacity: 0.4;
+  }
+
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading__bar {
+    animation-duration: 2s;
   }
 }
