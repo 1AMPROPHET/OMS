@@ -21,6 +21,7 @@ export default function AccountSection() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [keyword, setKeyword] = useState('')
+  const [columnFilters, setColumnFilters] = useState({})
   const [data, setData] = useState({ records: [], total: 0 })
   const [loading, setLoading] = useState(false)
   const [sortDescriptor, setSortDescriptor] = useState({ column: 'id', direction: 'descending' })
@@ -32,6 +33,7 @@ export default function AccountSection() {
         current: page,
         size: pageSize,
         keyword,
+        filters: columnFilters,
         sortBy: sortDescriptor.column,
         sortDirection: sortDescriptor.direction,
       })
@@ -41,7 +43,7 @@ export default function AccountSection() {
     } finally {
       setLoading(false)
     }
-  }, [keyword, page, pageSize, sortDescriptor])
+  }, [columnFilters, keyword, page, pageSize, sortDescriptor])
 
   useEffect(() => {
     load()
@@ -101,6 +103,7 @@ export default function AccountSection() {
       align: 'center',
       pinned: 'start',
       allowsSorting: true,
+      filterable: false,
     },
     {
       id: 'username',
@@ -128,6 +131,7 @@ export default function AccountSection() {
       accessorKey: 'role',
       minWidth: 170,
       allowsSorting: true,
+      filterable: false,
       cell: (item) => (
         <Select
           aria-label={t('account.role')}
@@ -222,7 +226,7 @@ export default function AccountSection() {
   ]
 
   return (
-    <div className="mt-8">
+    <div className="mt-8 flex min-h-0 flex-1 flex-col">
       {roleError ? <p className="mb-3 text-sm text-danger">{roleError}</p> : null}
       <DataTable
         ariaLabel={t('workspace.menu.account')}
@@ -240,6 +244,10 @@ export default function AccountSection() {
         }}
         onSearchChange={(value) => {
           setKeyword(value)
+          setPage(1)
+        }}
+        onColumnFiltersChange={(next) => {
+          setColumnFilters(next)
           setPage(1)
         }}
         onRefresh={load}

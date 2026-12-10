@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, ListBox, Tooltip } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import IconLogout from '~icons/solar/logout-2-linear'
 import IconOverview from '~icons/solar/widget-5-linear'
 import IconOrder from '~icons/solar/cart-3-linear'
@@ -27,6 +27,32 @@ const menuDefs = [
 ]
 
 const menuKeys = menuDefs.map((item) => item.key)
+
+// 右侧内容切换：先渐出旧内容，动画结束后再渐入新内容
+function SectionFade({ sectionKey, children }) {
+  // 缓存当前展示的内容，切换菜单时用于播放渐出动画
+  const [rendered, setRendered] = useState({ key: sectionKey, node: children })
+  const [phase, setPhase] = useState('enter')
+
+  useEffect(() => {
+    if (sectionKey === rendered.key) return undefined
+    setPhase('leave')
+    const timer = window.setTimeout(() => {
+      setRendered({ key: sectionKey, node: children })
+      setPhase('enter')
+    }, 140)
+    return () => window.clearTimeout(timer)
+  }, [children, rendered.key, sectionKey])
+
+  // 渐出阶段继续渲染上一段内容，其余阶段跟随路由渲染
+  const node = phase === 'leave' ? rendered.node : children
+
+  return (
+    <div className="section-fade" data-phase={phase}>
+      {node}
+    </div>
+  )
+}
 
 export default function WorkspacePage({ user, onLogout }) {
   const { t } = useTranslation()
@@ -61,6 +87,7 @@ export default function WorkspacePage({ user, onLogout }) {
 
   const allowedSet = new Set(allowedMenus ?? menuKeys)
   const visibleMenus = menuDefs.filter((item) => allowedSet.has(item.key))
+  const outletContent = useOutlet({ refreshPermissions: loadPermissions })
 
   if (!menuKeys.includes(section)) {
     return <Navigate replace to="/workspace/overview" />
@@ -181,7 +208,7 @@ export default function WorkspacePage({ user, onLogout }) {
             </span>
           </div>
 
-          <Outlet context={{ refreshPermissions: loadPermissions }} />
+          <SectionFade sectionKey={section}>{outletContent}</SectionFade>
         </main>
       </div>
 

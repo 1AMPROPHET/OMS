@@ -2,22 +2,87 @@ import { useState } from 'react'
 import { Alert, Button, Input, Label, Spinner } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
 import IconArrowLeft from '~icons/solar/arrow-left-linear'
-import { login } from '../../api'
+import IconEye from '~icons/solar/eye-linear'
+import IconEyeClosed from '~icons/solar/eye-closed-linear'
+import { login, register } from '../../api'
 
 const metaItems = ['Secure Access', 'OMS® 2026', 'Authorized Only']
 
 export default function LoginPage({ onLogin, onBack }) {
   const { t } = useTranslation()
+  const [mode, setMode] = useState('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState({})
   const [errorKey, setErrorKey] = useState('')
+  const [successKey, setSuccessKey] = useState('')
   const [isPending, setIsPending] = useState(false)
+
+  const isRegister = mode === 'register'
+
+  const clearFieldError = (field) => {
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous
+      return { ...previous, [field]: '' }
+    })
+  }
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode)
+    setFieldErrors({})
+    setErrorKey('')
+    setSuccessKey('')
+    setPassword('')
+    setConfirmPassword('')
+    setShowPassword(false)
+    setShowConfirmPassword(false)
+  }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (isPending) return
 
     setErrorKey('')
+    setSuccessKey('')
+
+    if (isRegister) {
+      const errors = {}
+      if (!username.trim()) errors.username = 'usernameRequired'
+      if (!password) errors.password = 'passwordRequired'
+      else if (password.length < 6) errors.password = 'passwordTooShort'
+      if (!confirmPassword) errors.confirmPassword = 'confirmRequired'
+      else if (confirmPassword !== password) errors.confirmPassword = 'confirmMismatch'
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors)
+        return
+      }
+
+      setFieldErrors({})
+      setIsPending(true)
+      try {
+        await register(username.trim(), password, confirmPassword)
+        setMode('login')
+        setPassword('')
+        setConfirmPassword('')
+        setSuccessKey('registerSuccess')
+      } catch (error) {
+        if (error.status === 400 && String(error.message).includes('已存在')) {
+          setFieldErrors({ username: 'usernameExists' })
+        } else if (error.status) {
+          setErrorKey('registerGeneric')
+        } else {
+          setErrorKey('network')
+        }
+      } finally {
+        setIsPending(false)
+      }
+      return
+    }
+
+    setFieldErrors({})
     setIsPending(true)
     try {
       const user = await login(username, password)
@@ -77,13 +142,17 @@ export default function LoginPage({ onLogin, onBack }) {
       <section className="login-form-panel lg:border-l lg:border-separator">
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-between text-[0.65rem] uppercase tracking-[0.3em] text-foreground/40">
-            <span>{t('login.sectionLabel')}</span>
-            <span>{t('login.sectionIndex')}</span>
+            <span>{t(isRegister ? 'login.registerSectionLabel' : 'login.sectionLabel')}</span>
+            <span>{t(isRegister ? 'login.registerSectionIndex' : 'login.sectionIndex')}</span>
           </div>
 
           <div className="mt-8 border-t border-separator pt-8 sm:mt-10 sm:pt-10">
-            <h2 className="text-3xl font-bold tracking-[-0.03em] sm:text-4xl">{t('login.title')}</h2>
-            <p className="mt-2 text-sm text-foreground/50">{t('login.subtitle')}</p>
+            <h2 className="text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
+              {t(isRegister ? 'login.registerTitle' : 'login.title')}
+            </h2>
+            <p className="mt-2 text-sm text-foreground/50">
+              {t(isRegister ? 'login.registerSubtitle' : 'login.subtitle')}
+            </p>
           </div>
 
           <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit}>
@@ -101,8 +170,14 @@ export default function LoginPage({ onLogin, onBack }) {
                 id="username"
                 placeholder={t('login.accountPlaceholder')}
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => {
+                  setUsername(event.target.value)
+                  clearFieldError('username')
+                }}
               />
+              {fieldErrors.username ? (
+                <p className="text-xs text-danger">{t(`login.validation.${fieldErrors.username}`)}</p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -112,22 +187,99 @@ export default function LoginPage({ onLogin, onBack }) {
               >
                 {t('login.passwordLabel')}
               </Label>
-              <Input
-                autoComplete="current-password"
-                fullWidth
-                id="password"
-                placeholder={t('login.passwordPlaceholder')}
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  className="pe-11"
+                  fullWidth
+                  id="password"
+                  placeholder={t('login.passwordPlaceholder')}
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value)
+                    clearFieldError('password')
+                  }}
+                />
+                <button
+                  aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
+                  className="absolute inset-y-0 end-0 flex items-center px-3 text-foreground/45 transition-colors hover:text-foreground"
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                >
+                  {showPassword ? (
+                    <IconEyeClosed className="size-4" />
+                  ) : (
+                    <IconEye className="size-4" />
+                  )}
+                </button>
+              </div>
+              {fieldErrors.password ? (
+                <p className="text-xs text-danger">{t(`login.validation.${fieldErrors.password}`)}</p>
+              ) : null}
             </div>
+
+            {isRegister ? (
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  className="text-[0.65rem] uppercase tracking-[0.25em] text-foreground/50"
+                  htmlFor="confirmPassword"
+                >
+                  {t('login.confirmPasswordLabel')}
+                </Label>
+                <div className="relative">
+                  <Input
+                    autoComplete="new-password"
+                    className="pe-11"
+                    fullWidth
+                    id="confirmPassword"
+                    placeholder={t('login.confirmPasswordPlaceholder')}
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value)
+                      clearFieldError('confirmPassword')
+                    }}
+                  />
+                  <button
+                    aria-label={t(
+                      showConfirmPassword ? 'login.hidePassword' : 'login.showPassword',
+                    )}
+                    className="absolute inset-y-0 end-0 flex items-center px-3 text-foreground/45 transition-colors hover:text-foreground"
+                    type="button"
+                    onClick={() => setShowConfirmPassword((value) => !value)}
+                  >
+                    {showConfirmPassword ? (
+                      <IconEyeClosed className="size-4" />
+                    ) : (
+                      <IconEye className="size-4" />
+                    )}
+                  </button>
+                </div>
+                {fieldErrors.confirmPassword ? (
+                  <p className="text-xs text-danger">
+                    {t(`login.validation.${fieldErrors.confirmPassword}`)}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {successKey ? (
+              <Alert status="success">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{t(`login.${successKey}`)}</Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
 
             {errorKey ? (
               <Alert status="danger">
                 <Alert.Indicator />
                 <Alert.Content>
-                  <Alert.Title>{t('login.errorTitle')}</Alert.Title>
+                  <Alert.Title>
+                    {t(isRegister ? 'login.registerErrorTitle' : 'login.errorTitle')}
+                  </Alert.Title>
                   <Alert.Description>{t(`login.errors.${errorKey}`)}</Alert.Description>
                 </Alert.Content>
               </Alert>
@@ -138,15 +290,22 @@ export default function LoginPage({ onLogin, onBack }) {
               isPending={isPending}
               size="lg"
               type="submit"
-              variant="secondary"
             >
               {({ isPending: pending }) => (
                 <>
                   {pending ? <Spinner color="current" size="sm" /> : null}
-                  {t('login.submit')}
+                  {t(isRegister ? 'login.registerSubmit' : 'login.submit')}
                 </>
               )}
             </Button>
+
+            <button
+              className="self-center text-[0.65rem] uppercase tracking-[0.2em] text-foreground/50 transition-colors hover:text-foreground"
+              type="button"
+              onClick={() => switchMode(isRegister ? 'login' : 'register')}
+            >
+              {t(isRegister ? 'login.toLogin' : 'login.toRegister')}
+            </button>
           </form>
 
           <div className="mt-8 flex items-center justify-between gap-4 text-[0.65rem] uppercase tracking-[0.25em] text-foreground/40">

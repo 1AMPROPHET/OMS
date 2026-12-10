@@ -12,10 +12,11 @@
             stored === 'dark' ||
             (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
           var root = document.documentElement
+          var themeName = isDark ? 'glass-dark' : 'glass-light'
           root.classList.remove('light', 'dark', 'glass-light', 'glass-dark')
-          root.classList.add(isLight ? 'glass-light' : 'dark')
-          if (!isLight) root.classList.add('glass-dark')
-          root.setAttribute('data-theme', isLight ? 'glass-light' : 'glass-dark')
+          if (isDark) root.classList.add('dark')
+          root.classList.add(themeName)
+          root.setAttribute('data-theme', themeName)
         } catch (error) {}
       })()
     </script>

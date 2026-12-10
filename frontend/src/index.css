@@ -79,6 +79,32 @@ html.glass-light .data-table [data-slot='data-grid'] .table__column {
   --button-fg: var(--foreground);
 }
 
+/* 文字按钮：任何状态都不出现背景块，仅在悬停时高亮文字 */
+.button--text {
+  --button-bg: transparent;
+  --button-bg-hover: transparent;
+  --button-bg-pressed: transparent;
+  --button-fg: var(--foreground);
+}
+
+.button--text:hover:not(:disabled, [aria-disabled='true']),
+.button--text[data-hovered='true']:not(:disabled, [aria-disabled='true']) {
+  color: var(--accent);
+}
+
+/* 确认类文字按钮：文字恒为主题蓝 */
+.button--text.button--text-accent {
+  --button-fg: var(--accent);
+}
+
+.button--text.button--text-accent:hover:not(:disabled, [aria-disabled='true']),
+.button--text.button--text-accent[data-hovered='true']:not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  color: var(--accent-hover);
+}
+
 /* 分页当前页：统一使用主题蓝色高亮 */
 .pagination__link[data-active='true'] {
   --pagination-link-bg: var(--accent);
@@ -132,6 +158,12 @@ html.no-page-scroll {
   min-height: 100vh;
 }
 
+/* 工作台以视口高度为上限，页面本身不滚动，超出部分由内容区内部滚动 */
+html.no-page-scroll .app-shell {
+  height: 100vh;
+  overflow: hidden;
+}
+
 .app-container {
   width: 100%;
   max-width: 1920px;
@@ -154,6 +186,7 @@ html.no-page-scroll {
   display: flex;
   flex: 1;
   width: 100%;
+  min-height: 0;
   align-items: stretch;
 }
 
@@ -185,9 +218,83 @@ html.no-page-scroll {
 }
 
 .workspace-main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: clamp(1.5rem, 2.5vw, 2.5rem) clamp(1.25rem, 2.5vw, 3rem);
+}
+
+/* 工作台右侧内容：切换左侧菜单时渐出旧内容、渐入新内容 */
+.section-fade {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  will-change: opacity;
+}
+
+.section-fade[data-phase='leave'] {
+  animation: section-fade-out 140ms ease-in both;
+  pointer-events: none;
+}
+
+.section-fade[data-phase='enter'] {
+  animation: section-fade-in 220ms ease-out both;
+}
+
+@keyframes section-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes section-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* 表格高度随外层剩余空间伸缩：数据较多时表格内部纵向滚动，表头吸顶 */
+.data-table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.data-table > [data-slot='data-grid'] {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.data-table > [data-slot='data-grid'] > .table__scroll-container {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 767px) {
+  /* 小屏恢复页面整体滚动，避免内容被视口高度裁切 */
+  html.no-page-scroll {
+    overflow: auto;
+  }
+
+  html.no-page-scroll .app-shell {
+    height: auto;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 767px) {
@@ -220,6 +327,33 @@ html.no-page-scroll {
   display: flex;
   overflow: hidden;
   min-height: 40vh;
+}
+
+/* 登录页左侧背景：缓慢放大与漂移，营造波浪流动感 */
+.login-visual img {
+  transform-origin: center;
+  animation: login-visual-drift 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes login-visual-drift {
+  0% {
+    transform: scale(1.06) translate3d(-2%, 1.5%, 0);
+  }
+
+  50% {
+    transform: scale(1.12) translate3d(0.5%, -1%, 0);
+  }
+
+  100% {
+    transform: scale(1.18) translate3d(2%, -2%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-visual img {
+    animation: none;
+  }
 }
 
 .login-form-panel {
@@ -350,6 +484,18 @@ html.no-page-scroll {
   border-radius: inherit;
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
+  /* 渐显，避免遮罩出现瞬间造成表格底色跳变 */
+  animation: loading-overlay-in 160ms ease-out both;
+}
+
+@keyframes loading-overlay-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes loading-wave {

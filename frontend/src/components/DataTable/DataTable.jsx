@@ -3,6 +3,7 @@ import {
   Button,
   Chip,
   Dropdown,
+  Input,
   Label,
   ListBox,
   Pagination,
@@ -71,6 +72,115 @@ function getColumnLabel(column) {
   return typeof column.header === 'string' ? column.header : column.id
 }
 
+const COLUMN_FILTER_OPERATORS = ['contains', 'equals', 'startsWith', 'endsWith']
+
+// 与 Excel/飞书表格一致的列筛选匹配方式
+function matchColumnFilter(text, filter) {
+  const source = toText(text).toLowerCase()
+  const target = toText(filter.value).toLowerCase()
+  if (filter.operator === 'equals') return source === target
+  if (filter.operator === 'startsWith') return source.startsWith(target)
+  if (filter.operator === 'endsWith') return source.endsWith(target)
+  return source.includes(target)
+}
+
+// 汇总已设置的列筛选，供本地过滤与手动请求使用
+function buildColumnFilters(values, operators) {
+  const result = {}
+  Object.entries(values).forEach(([key, value]) => {
+    const text = toText(value).trim()
+    if (text) result[key] = { operator: operators[key] ?? 'contains', value: text }
+  })
+  return result
+}
+
+// 表头筛选：点击图标在弹层中选择匹配方式并输入关键字，点击「确定」后才应用筛选
+function ColumnFilterControl({ label, value, operator, onApply, onClear }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  // 输入与匹配方式先保存在本地，点击确定后再提交
+  const [draft, setDraft] = useState(value)
+  const [draftOperator, setDraftOperator] = useState(operator)
+
+  useEffect(() => {
+    setDraft(value)
+    setDraftOperator(operator)
+  }, [operator, value])
+
+  const apply = () => {
+    onApply(draft.trim(), draftOperator)
+    setOpen(false)
+  }
+
+  const clear = () => {
+    onClear()
+    setOpen(false)
+  }
+
+  return (
+    <Popover isOpen={open} onOpenChange={setOpen}>
+      <Popover.Trigger>
+        <Button
+          aria-label={`${t('table.columnFilter')}: ${label}`}
+          className="size-5 min-w-5 shrink-0"
+          isIconOnly
+          size="sm"
+          variant={value ? 'secondary' : 'ghost'}
+        >
+          <IconFilter className="size-3.5" />
+        </Button>
+      </Popover.Trigger>
+      <Popover.Content className="rounded-xl" placement="bottom start">
+        <Popover.Dialog className="flex w-72 flex-col rounded-xl p-3">
+          <div
+            aria-label={t('table.filterOperator')}
+            className="grid grid-cols-2 gap-1.5"
+            role="group"
+          >
+            {COLUMN_FILTER_OPERATORS.map((key) => (
+              <Button
+                key={key}
+                className="h-8 w-full min-w-0 justify-center rounded-md px-2 text-xs"
+                size="sm"
+                variant={draftOperator === key ? 'primary' : 'secondary'}
+                onPress={() => setDraftOperator(key)}
+              >
+                {t(`table.operators.${key}`)}
+              </Button>
+            ))}
+          </div>
+          <Input
+            aria-label={label}
+            autoFocus
+            className="mt-3"
+            fullWidth
+            placeholder={t('table.columnFilterPlaceholder')}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <div className="mt-5 flex items-center justify-between gap-2">
+            <Button
+              className="button--text rounded-md"
+              isDisabled={!value}
+              size="sm"
+              onPress={clear}
+            >
+              {t('table.clearFilter')}
+            </Button>
+            <Button
+              className="button--text button--text-accent rounded-md"
+              size="sm"
+              onPress={apply}
+            >
+              {t('table.confirmFilter')}
+            </Button>
+          </div>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
+  )
+}
+
 export default function DataTable({
   ariaLabel,
   columns = [],
@@ -90,6 +200,8 @@ export default function DataTable({
   onPageSizeChange,
   onSearchChange,
   onFilterChange,
+  enableHeaderFilters = true,
+  onColumnFiltersChange,
   enableColumnVisibility = true,
   enablePinning = true,
   enableSortingConfig = true,
@@ -116,6 +228,11 @@ export default function DataTable({
   })
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(initialPageSize)
+  // 表头筛选开关：关闭时不渲染表头筛选控件，并清空已设置的列筛选
+  const [headerFiltersEnabled, setHeaderFiltersEnabled] = useState(false)
+  // 表头筛选：点击确定后才写入，并立即触发带参请求
+  const [columnFilterValues, setColumnFilterValues] = useState({})
+  const [columnFilterOperators, setColumnFilterOperators] = useState({})
   const [hiddenKeys, setHiddenKeys] = useState(initialHiddenColumns)
   const [pins, setPins] = useState(() => {
     const initial = {}
@@ -128,9 +245,9 @@ export default function DataTable({
   const [showSelectionColumn, setShowSelectionColumn] = useState(true)
   const [sortableOverrides, setSortableOverrides] = useState({})
 
-  const callbacksRef = useRef({ onSearchChange, onFilterChange })
+  const callbacksRef = useRef({ onSearchChange, onFilterChange, onColumnFiltersChange })
   useEffect(() => {
-    callbacksRef.current = { onSearchChange, onFilterChange }
+    callbacksRef.current = { onSearchChange, onFilterChange, onColumnFiltersChange }
   })
 
   // manual 模式下由外部完成搜索，这里只做防抖回调
@@ -145,6 +262,12 @@ export default function DataTable({
   useEffect(() => {
     if (manual) callbacksRef.current.onFilterChange?.(filterValues)
   }, [manual, filterValues])
+
+  // 已生效的列筛选（本地过滤与手动请求共用）
+  const appliedColumnFilters = useMemo(
+    () => buildColumnFilters(columnFilterValues, columnFilterOperators),
+    [columnFilterOperators, columnFilterValues],
+  )
 
   const isSortable = (column) =>
     Object.prototype.hasOwnProperty.call(sortableOverrides, column.id)
@@ -203,8 +326,23 @@ export default function DataTable({
           : readFilterValue(row, filter.key, columns) === toText(value),
       )
     })
+    // 表头筛选为本地模式时，按列配置的匹配方式（包含/等于/开头/结尾）过滤
+    Object.entries(appliedColumnFilters).forEach(([id, filter]) => {
+      const column = columns.find((candidate) => candidate.id === id)
+      if (!column) return
+      result = result.filter((row) => matchColumnFilter(getSearchText(row, column), filter))
+    })
     return result
-  }, [columns, filterValues, filters, manual, normalizedSearch, rows, searchableColumns])
+  }, [
+    appliedColumnFilters,
+    columns,
+    filterValues,
+    filters,
+    manual,
+    normalizedSearch,
+    rows,
+    searchableColumns,
+  ])
 
   const effectiveTotal = manual ? (total ?? rows.length) : processedRows.length
   const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize))
@@ -218,7 +356,7 @@ export default function DataTable({
 
   useEffect(() => {
     if (!manual) setCurrentPage(1)
-  }, [manual, normalizedSearch, filterValues])
+  }, [appliedColumnFilters, manual, normalizedSearch, filterValues])
 
   useEffect(() => {
     if (!manual && currentPage > totalPages) setCurrentPage(totalPages)
@@ -232,8 +370,77 @@ export default function DataTable({
     return map
   }, [rowKey, visibleRows])
 
+  // 表头筛选依赖列上可取值（accessorKey 或 searchValue），可通过 filterable: false 关闭
+  const supportsColumnFilter = (column) =>
+    enableHeaderFilters &&
+    headerFiltersEnabled &&
+    column.filterable !== false &&
+    (column.accessorKey !== undefined || typeof column.searchValue === 'function')
+
+  const hasFilterableColumn =
+    enableHeaderFilters &&
+    columns.some(
+      (column) =>
+        column.filterable !== false &&
+        (column.accessorKey !== undefined || typeof column.searchValue === 'function'),
+    )
+
+  // 应用某一列的筛选：立即更新状态并通知外部发起带参请求
+  const applyColumnFilter = (id, value, operator) => {
+    const nextValues = { ...columnFilterValues, [id]: value }
+    const nextOperators = {
+      ...columnFilterOperators,
+      [id]: operator ?? columnFilterOperators[id] ?? 'contains',
+    }
+    setColumnFilterValues(nextValues)
+    setColumnFilterOperators(nextOperators)
+    if (manual) {
+      callbacksRef.current.onColumnFiltersChange?.(buildColumnFilters(nextValues, nextOperators))
+    }
+  }
+
+  const clearAllColumnFilters = () => {
+    setColumnFilterValues({})
+    setColumnFilterOperators({})
+    if (manual) callbacksRef.current.onColumnFiltersChange?.({})
+  }
+
+  // 关闭筛选时立即清空列筛选并通知外部恢复默认数据
+  const toggleHeaderFilters = () => {
+    const next = !headerFiltersEnabled
+    setHeaderFiltersEnabled(next)
+    if (next) return
+    clearAllColumnFilters()
+  }
+
   const displayColumns = useMemo(() => {
-    if (!showRowNumber) return visibleColumns
+    const filteredColumns = visibleColumns.map((column) => {
+      if (!supportsColumnFilter(column)) return column
+      const label = getColumnLabel(column)
+      const renderHeader = typeof column.header === 'function' ? column.header : () => column.header
+      const value = columnFilterValues[column.id] ?? ''
+      const operator = columnFilterOperators[column.id] ?? 'contains'
+      return {
+        ...column,
+        header: (info) => (
+          <>
+            <span className="block truncate pe-9">{renderHeader(info)}</span>
+            <span className="absolute end-3 top-1/2 -translate-y-1/2">
+              <ColumnFilterControl
+                label={label}
+                operator={operator}
+                value={value}
+                onApply={(nextValue, nextOperator) =>
+                  applyColumnFilter(column.id, nextValue, nextOperator)
+                }
+                onClear={() => applyColumnFilter(column.id, '', 'contains')}
+              />
+            </span>
+          </>
+        ),
+      }
+    })
+    if (!showRowNumber) return filteredColumns
     const startIndex = (activePage - 1) * pageSize
     const rowNumberColumn = {
       id: '__row_number',
@@ -247,8 +454,19 @@ export default function DataTable({
         </span>
       ),
     }
-    return [rowNumberColumn, ...visibleColumns]
-  }, [activePage, pageSize, rowKey, rowNumberMap, showRowNumber, visibleColumns])
+    return [rowNumberColumn, ...filteredColumns]
+  }, [
+    activePage,
+    columnFilterOperators,
+    columnFilterValues,
+    enableHeaderFilters,
+    headerFiltersEnabled,
+    pageSize,
+    rowKey,
+    rowNumberMap,
+    showRowNumber,
+    visibleColumns,
+  ])
 
   const goToPage = (nextPage) => {
     const target = Math.min(Math.max(1, nextPage), totalPages)
@@ -289,13 +507,33 @@ export default function DataTable({
       : selectedKeys.size
     : 0
 
+  const activeColumnFilters = columns
+    .map((column) => ({
+      column,
+      value: toText(columnFilterValues[column.id]).trim(),
+      operator: columnFilterOperators[column.id] ?? 'contains',
+    }))
+    .filter((item) => item.value)
+
   const hasActiveFilters =
-    !!search || filters.some((filter) => filterValues[filter.key] !== undefined)
+    !!search ||
+    filters.some((filter) => filterValues[filter.key] !== undefined) ||
+    activeColumnFilters.length > 0
 
   const isBusy = loading || refreshing
+  // 快速返回的请求（如切换每页条数）不显示遮罩，避免遮罩一闪而过的闪烁
+  const [showBusyOverlay, setShowBusyOverlay] = useState(false)
+  useEffect(() => {
+    if (!isBusy) {
+      setShowBusyOverlay(false)
+      return undefined
+    }
+    const timer = setTimeout(() => setShowBusyOverlay(true), 200)
+    return () => clearTimeout(timer)
+  }, [isBusy])
 
   return (
-    <div className={`flex flex-col gap-4 ${className}`}>
+    <div className={`flex min-h-0 flex-1 flex-col gap-4 ${className}`}>
       <div className="flex flex-wrap items-center gap-2">
         {searchable ? (
           <SearchField
@@ -359,8 +597,24 @@ export default function DataTable({
           )
         })}
 
-        {(onRefresh || enableColumnVisibility || enablePinning || enableSortingConfig) && (
+        {(hasFilterableColumn ||
+          onRefresh ||
+          enableColumnVisibility ||
+          enablePinning ||
+          enableSortingConfig) && (
           <div className="ml-auto flex items-center gap-1">
+            {hasFilterableColumn ? (
+              <Button
+                aria-pressed={headerFiltersEnabled}
+                size="sm"
+                variant={headerFiltersEnabled ? 'primary' : 'secondary'}
+                onPress={toggleHeaderFilters}
+              >
+                <IconFilter className="size-4" />
+                {t('table.filters')}
+              </Button>
+            ) : null}
+
             {onRefresh ? (
               <Button isDisabled={refreshing} size="sm" variant="secondary" onPress={onRefresh}>
                 <IconRefresh className={`size-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -542,6 +796,24 @@ export default function DataTable({
               </button>
             </Chip>
           ) : null}
+          {activeColumnFilters.map(({ column, operator, value }) => (
+            <Chip key={column.id} size="sm" variant="secondary">
+              <Chip.Label>
+                {t('table.columnFilterChip', {
+                  label: getColumnLabel(column),
+                  operator: t(`table.operators.${operator}`),
+                  value,
+                })}
+              </Chip.Label>
+              <button
+                aria-label={t('table.clearFilter')}
+                className="ml-0.5 inline-flex items-center text-foreground/50 hover:text-foreground"
+                onClick={() => applyColumnFilter(column.id, '', 'contains')}
+              >
+                ×
+              </button>
+            </Chip>
+          ))}
           {filters.map((filter) => {
             const value = filterValues[filter.key]
             if (value === undefined) return null
@@ -569,6 +841,7 @@ export default function DataTable({
             onPress={() => {
               setSearch('')
               setFilterValues({})
+              clearAllColumnFilters()
             }}
           >
             {t('table.clearAll')}
@@ -577,7 +850,7 @@ export default function DataTable({
       ) : null}
 
       <div className="data-table relative">
-        {isBusy && visibleRows.length > 0 ? (
+        {showBusyOverlay && visibleRows.length > 0 ? (
           <Loading label={t('table.loading')} overlay />
         ) : null}
       <DataGrid
@@ -586,6 +859,7 @@ export default function DataTable({
         columns={displayColumns}
         contentClassName={contentClassName}
         data={visibleRows}
+        stickyHeader
         onSelectionChange={selectable ? setSelectedKeys : undefined}
         onSortChange={onSortChange}
         selectedKeys={selectable ? selectedKeys : undefined}

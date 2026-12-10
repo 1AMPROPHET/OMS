@@ -39,6 +39,9 @@ public class UserController {
             Map.entry("lastLoginAt", "last_login_at"),
             Map.entry("createdAt", "created_at"));
 
+    private static final String FILTER_PREFIX = "filter.";
+    private static final String FILTER_OP_PREFIX = "filterOp.";
+
     private final UserMapper userMapper;
     private final RoleService roleService;
 
@@ -47,7 +50,8 @@ public class UserController {
                                             @RequestParam(defaultValue = "10") long size,
                                             @RequestParam(required = false) String keyword,
                                             @RequestParam(required = false) String sortBy,
-                                            @RequestParam(required = false) String sortDirection) {
+                                            @RequestParam(required = false) String sortDirection,
+                                            @RequestParam Map<String, String> params) {
         boolean ascending = "ascending".equalsIgnoreCase(sortDirection)
                 || "asc".equalsIgnoreCase(sortDirection);
         String column = StringUtils.hasText(sortBy)
@@ -58,14 +62,38 @@ public class UserController {
                         .like("username", keyword)
                         .or().like("email", keyword)
                         .or().like("department", keyword)
-                        .or().like("job_title", keyword))
-                .orderBy(true, StringUtils.hasText(sortBy) && ascending, column);
+                        .or().like("job_title", keyword));
+        // 表头列筛选：filter.<列名>=关键字、filterOp.<列名>=匹配方式，列名需在白名单内，避免 SQL 注入
+        params.forEach((key, value) -> {
+            if (!key.startsWith(FILTER_PREFIX) || !StringUtils.hasText(value)) {
+                return;
+            }
+            String field = key.substring(FILTER_PREFIX.length());
+            String filterColumn = SORTABLE_COLUMNS.get(field);
+            if (filterColumn == null) {
+                return;
+            }
+            applyColumnFilter(query, filterColumn,
+                    params.getOrDefault(FILTER_OP_PREFIX + field, "contains"), value.trim());
+        });
+        query.orderBy(true, StringUtils.hasText(sortBy) && ascending, column);
         Page<User> page = userMapper.selectPage(new Page<>(current, size), query);
         Page<UserInfo> result = new Page<>(page.getCurrent(), page.getSize(), page.getTotal());
         result.setRecords(page.getRecords().stream()
                 .map(this::toInfo)
                 .toList());
         return ApiResponse.success(result);
+    }
+
+    // 列筛选匹配方式：contains 包含、equals 等于、startsWith 开头、endsWith 结尾
+    private void applyColumnFilter(QueryWrapper<User> query, String column,
+                                   String operator, String value) {
+        switch (operator) {
+            case "equals" -> query.eq(column, value);
+            case "startsWith" -> query.likeRight(column, value);
+            case "endsWith" -> query.likeLeft(column, value);
+            default -> query.like(column, value);
+        }
     }
 
     @PutMapping("/{id}/role")
