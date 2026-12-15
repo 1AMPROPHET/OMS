@@ -10,6 +10,7 @@ public class UserInfo {
     private Long id;
     private String username;
     private String role;
+    private String avatar;
     private String email;
     private String department;
     private String jobTitle;

@@ -55,8 +55,8 @@ public class AuthService {
     }
 
     private UserInfo toInfo(User user) {
-        return new UserInfo(user.getId(), user.getUsername(), user.getRole(), user.getEmail(),
-                user.getDepartment(), user.getJobTitle(), user.getStatus(), user.getLocation(),
-                user.getJoinedAt(), user.getLastLoginAt(), user.getCreatedAt());
+        return new UserInfo(user.getId(), user.getUsername(), user.getRole(), user.getAvatar(),
+                user.getEmail(), user.getDepartment(), user.getJobTitle(), user.getStatus(),
+                user.getLocation(), user.getJoinedAt(), user.getLastLoginAt(), user.getCreatedAt());
     }
 }

@@ -54,7 +54,7 @@ function SectionFade({ sectionKey, children }) {
   )
 }
 
-export default function WorkspacePage({ user, onLogout }) {
+export default function WorkspacePage({ user, onLogout, onUserUpdated }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -87,7 +87,7 @@ export default function WorkspacePage({ user, onLogout }) {
 
   const allowedSet = new Set(allowedMenus ?? menuKeys)
   const visibleMenus = menuDefs.filter((item) => allowedSet.has(item.key))
-  const outletContent = useOutlet({ refreshPermissions: loadPermissions })
+  const outletContent = useOutlet({ refreshPermissions: loadPermissions, onUserUpdated })
 
   if (!menuKeys.includes(section)) {
     return <Navigate replace to="/workspace/overview" />
@@ -96,7 +96,7 @@ export default function WorkspacePage({ user, onLogout }) {
   if (allowedMenus && visibleMenus.length === 0) {
     return (
       <div className="app-shell">
-        <TopBar fullWidth user={user} />
+        <TopBar fullWidth onLogout={onLogout} user={user} />
         <main className="workspace-main">
           <p className="mt-8 text-sm text-foreground/50">{t('workspace.noPermission')}</p>
         </main>
@@ -112,7 +112,7 @@ export default function WorkspacePage({ user, onLogout }) {
 
   return (
     <div className="app-shell relative">
-      <TopBar fullWidth user={user} />
+      <TopBar fullWidth onLogout={onLogout} user={user} />
 
       <div className="workspace-layout">
         <aside className="workspace-sidebar" data-collapsed={collapsed}>

@@ -13,6 +13,12 @@ export default defineConfig({
       '@heroui-pro/react/data-grid': fileURLToPath(
         new URL('../node_modules/@heroui-pro/react/dist/components/data-grid/index.js', import.meta.url),
       ),
+      '@heroui-pro/react/drop-zone': fileURLToPath(
+        new URL('../node_modules/@heroui-pro/react/dist/components/drop-zone/index.js', import.meta.url),
+      ),
+      '@heroui-pro/react/hover-card': fileURLToPath(
+        new URL('../node_modules/@heroui-pro/react/dist/components/hover-card/index.js', import.meta.url),
+      ),
     },
     dedupe: [
       'react',

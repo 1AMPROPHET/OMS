@@ -32,7 +32,7 @@ const marqueeItems = ['ORDER FLOW', 'INVENTORY', 'ANALYTICS', 'FULFILLMENT', 'WO
 // 单组内容重复多次，确保在 4K 宽屏下轨道也长于视口；再整体复制一份用于无缝循环
 const marqueeLoop = Array.from({ length: 4 }, () => marqueeItems).flat()
 
-export default function HomePage({ user, onLogin, onWorkspace }) {
+export default function HomePage({ user, onLogin, onLogout, onWorkspace }) {
   const { t } = useTranslation()
   const capabilityItems = t('home.capabilities', { returnObjects: true })
 
@@ -45,7 +45,7 @@ export default function HomePage({ user, onLogin, onWorkspace }) {
 
   return (
     <div className="app-shell">
-      <TopBar onLogin={onLogin} user={user} />
+      <TopBar onLogin={onLogin} onLogout={onLogout} user={user} />
 
       <main className="flex-1">
         <section className="app-container pt-10 sm:pt-16">

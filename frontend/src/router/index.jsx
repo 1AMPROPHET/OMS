@@ -1,5 +1,6 @@
-import { startTransition, useState } from 'react'
+import { useCallback, useEffect, startTransition, useState } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { fetchUsers } from '../api'
 import AccountSection from '../pages/AccountSection/AccountSection'
 import HomePage from '../pages/HomePage/HomePage'
 import LoginPage from '../pages/LoginPage/LoginPage'
@@ -36,6 +37,33 @@ export default function AppRouter() {
     })
   }
 
+  // 账号信息更新后同步当前登录用户（如顶栏头像、账号名）
+  const handleUserUpdated = useCallback((updated) => {
+    if (!updated?.id) return
+    setUser((previous) => {
+      if (!previous || String(previous.id) !== String(updated.id)) return previous
+      const next = { ...previous, ...updated }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }, [])
+
+  // 进入页面时从后端同步当前账号最新信息，避免本地缓存中的头像等字段过期
+  useEffect(() => {
+    if (!user?.id || !user?.username) return undefined
+    let cancelled = false
+    fetchUsers({ current: 1, size: 20, keyword: user.username, pagination: true })
+      .then((result) => {
+        if (cancelled) return
+        const matched = result?.records?.find((item) => String(item.id) === String(user.id))
+        if (matched) handleUserUpdated(matched)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [handleUserUpdated, user?.id, user?.username])
+
   return (
     <Routes>
       <Route element={<Navigate replace to="/homePage" />} path="/" />
@@ -43,6 +71,7 @@ export default function AppRouter() {
         element={
           <HomePage
             onLogin={() => navigate('/login')}
+            onLogout={handleLogout}
             onWorkspace={() => navigate('/workspace')}
             user={user}
           />
@@ -52,7 +81,7 @@ export default function AppRouter() {
       <Route
         element={
           user ? (
-            <WorkspacePage onLogout={handleLogout} user={user} />
+            <WorkspacePage onLogout={handleLogout} onUserUpdated={handleUserUpdated} user={user} />
           ) : (
             <Navigate replace to="/login" />
           )

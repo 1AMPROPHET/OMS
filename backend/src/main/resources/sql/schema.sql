@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     username      TEXT    NOT NULL UNIQUE,
     password      TEXT    NOT NULL,
     role          TEXT    NOT NULL DEFAULT 'ADMIN',
+    avatar        TEXT,
     email         TEXT,
     department    TEXT,
     job_title     TEXT,

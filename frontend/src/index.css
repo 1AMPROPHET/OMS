@@ -56,7 +56,7 @@ html.glass-dark {
 /* 浅色模式下表格底色与侧边栏保持一致，与页面背景拉开层次 */
 html.glass-light .data-table {
   border: 1px solid var(--sidebar-border);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--sidebar-surface);
   box-shadow: var(--sidebar-shadow);
   overflow: hidden;
@@ -67,11 +67,25 @@ html.glass-light .data-table [data-slot='data-grid'] .table__column {
   background-color: var(--sidebar-surface);
 }
 
-/* 语言切换弹窗：保留少量透明度与玻璃模糊 */
-.language-popover {
-  background-color: color-mix(in oklab, var(--glass-pinned-surface) 85%, transparent);
+/* 所有自定义浮窗（语言切换、账号信息、表头筛选弹层与级联菜单、单元格提示）：
+   底色透明度与删除确认弹窗保持一致，并使用毛玻璃模糊效果 */
+.language-popover,
+.account-popover,
+.filter-popover,
+.filter-menu,
+.table-cell-tooltip {
+  background-color: var(--overlay);
   -webkit-backdrop-filter: blur(var(--glass-blur));
   backdrop-filter: blur(var(--glass-blur));
+}
+
+/* 单元格获得焦点（如点击行内的角色下拉）时不再绘制整格蓝色描边 */
+.data-table .table__cell:focus,
+.data-table .table__cell:focus-visible,
+.data-table .table__cell[data-focused='true'],
+.data-table .table__cell[data-focus-visible='true'] {
+  box-shadow: none;
+  outline: none;
 }
 
 /* 次要按钮文字保持中性色，不随蓝色高亮变化 */
@@ -280,9 +294,96 @@ html.no-page-scroll .app-shell {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
+/* 表格圆角改小，默认的 calc(--radius * 2.5) 过大 */
+.data-table > [data-slot='data-grid'].table-root {
+  border-radius: 0.5rem;
+}
+
+/* 首行与末行单元格的圆角与表格外层保持一致（默认 var(--radius-2xl) 为 16px） */
+.data-table .table__body tr:first-child > td:first-child {
+  border-start-start-radius: 0.5rem;
+}
+
+.data-table .table__body tr:first-child > td:last-child {
+  border-start-end-radius: 0.5rem;
+}
+
+.data-table .table__body tr:last-child > td:first-child {
+  border-end-start-radius: 0.5rem;
+}
+
+.data-table .table__body tr:last-child > td:last-child {
+  border-end-end-radius: 0.5rem;
+}
+
 .data-table > [data-slot='data-grid'] > .table__scroll-container {
   min-height: 0;
   overflow-y: auto;
+}
+
+/* 原生表格中表头单元格需要显式 sticky，且表头背景保持不透明避免透出滚动内容 */
+.data-table [data-slot='data-grid'] .table__header .table__column {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background-color: var(--glass-pinned-surface-secondary);
+}
+
+/* 固定列表头层级高于普通表头，避免横向滚动时被覆盖 */
+.data-table [data-slot='data-grid'] .table__header .table__column[data-pinned] {
+  z-index: 4;
+}
+
+/* 虚拟滚动的占位行：撑起未渲染区域的高度，不显示内容与边框 */
+.data-table .table__row:has(.virtual-spacer) {
+  pointer-events: none;
+}
+
+.data-table .table__row:has(.virtual-spacer) .table__cell {
+  padding: 0;
+  border-bottom-width: 0;
+  background-color: transparent;
+}
+
+.data-table .table__row:has(.virtual-spacer) .data-grid__selection-cell > *,
+.data-table .table__row:has(.virtual-spacer) [data-slot='selection'] {
+  visibility: hidden;
+}
+
+/* 单元格单行省略，超出部分显示 ...，悬停时通过浮窗展示完整文本 */
+.table-cell-content {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-cell-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 320px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--separator);
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+
+/* 危险操作文字按钮：默认即为红色，悬停时加深 */
+.button--text.button--text-danger {
+  --button-fg: var(--danger);
+}
+
+.button--text.button--text-danger:hover:not(:disabled, [aria-disabled='true']),
+.button--text.button--text-danger[data-hovered='true']:not(:disabled, [aria-disabled='true']) {
+  color: color-mix(in oklab, var(--danger) 85%, var(--foreground) 15%);
 }
 
 @media (max-width: 767px) {
