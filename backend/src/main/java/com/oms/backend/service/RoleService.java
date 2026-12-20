@@ -1,6 +1,7 @@
 package com.oms.backend.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.oms.backend.common.IdGenerator;
 import com.oms.backend.dto.RoleCreateRequest;
 import com.oms.backend.dto.RoleView;
 import com.oms.backend.entity.Role;
@@ -45,8 +46,9 @@ public class RoleService {
     /** 为缺失的内置角色写入默认菜单权限，已存在的不覆盖 */
     public void initDefaults() {
         DEFAULT_MENUS.forEach((code, menus) -> {
-            if (roleMapper.selectById(code) == null) {
+            if (findByCode(code) == null) {
                 Role role = new Role();
+                role.setId(IdGenerator.nextId());
                 role.setCode(code);
                 role.setName("");
                 role.setDescription("");
@@ -70,7 +72,7 @@ public class RoleService {
 
     /** 判断角色编码是否存在 */
     public boolean exists(String code) {
-        return roleMapper.selectById(code == null ? "" : code.trim().toUpperCase()) != null;
+        return findByCode(code == null ? "" : code.trim().toUpperCase()) != null;
     }
 
     public RoleView create(RoleCreateRequest request) {
@@ -85,6 +87,7 @@ public class RoleService {
         }
 
         Role role = new Role();
+        role.setId(IdGenerator.nextId());
         role.setCode("ROLE_" + UUID.randomUUID().toString()
                 .replace("-", "").substring(0, 8).toUpperCase());
         role.setName(name);
@@ -95,10 +98,10 @@ public class RoleService {
         return toView(role);
     }
 
-    public RoleView update(String code, List<String> menus) {
-        Role role = roleMapper.selectById(code == null ? "" : code.trim().toUpperCase());
+    public RoleView update(String id, List<String> menus) {
+        Role role = roleMapper.selectById(id);
         if (role == null) {
-            throw new IllegalArgumentException("角色不存在: " + code);
+            throw new IllegalArgumentException("角色不存在: " + id);
         }
         // 管理员始终拥有全部菜单权限
         List<String> effective = ROLE_ADMIN.equals(role.getCode()) ? MENU_KEYS : filterMenus(menus);
@@ -107,10 +110,10 @@ public class RoleService {
         return toView(role);
     }
 
-    public void delete(String code) {
-        Role role = roleMapper.selectById(code == null ? "" : code.trim().toUpperCase());
+    public void delete(String id) {
+        Role role = roleMapper.selectById(id);
         if (role == null) {
-            throw new IllegalArgumentException("角色不存在: " + code);
+            throw new IllegalArgumentException("角色不存在: " + id);
         }
         if (Boolean.TRUE.equals(role.getBuiltIn())) {
             throw new IllegalArgumentException("内置角色不可删除");
@@ -120,7 +123,11 @@ public class RoleService {
         if (used != null && used > 0) {
             throw new IllegalArgumentException("该角色下仍有账号，无法删除");
         }
-        roleMapper.deleteById(role.getCode());
+        roleMapper.deleteById(role.getId());
+    }
+
+    private Role findByCode(String code) {
+        return roleMapper.selectOne(Wrappers.<Role>lambdaQuery().eq(Role::getCode, code));
     }
 
     private List<String> filterMenus(List<String> menus) {
@@ -135,6 +142,7 @@ public class RoleService {
                 ? List.of()
                 : Arrays.asList(role.getMenus().split(","));
         return new RoleView(
+                role.getId(),
                 role.getCode(),
                 role.getName() == null ? "" : role.getName(),
                 role.getDescription() == null ? "" : role.getDescription(),

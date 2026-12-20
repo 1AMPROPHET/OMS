@@ -7,7 +7,7 @@ import lombok.Data;
 @AllArgsConstructor
 public class UserInfo {
 
-    private Long id;
+    private String id;
     private String username;
     private String role;
     private String avatar;

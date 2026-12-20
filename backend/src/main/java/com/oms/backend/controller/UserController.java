@@ -239,7 +239,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}/role")
-    public ApiResponse<UserInfo> updateRole(@PathVariable Long id,
+    public ApiResponse<UserInfo> updateRole(@PathVariable String id,
                                             @RequestBody UserRoleRequest request) {
         User user = userMapper.selectById(id);
         if (user == null) {
@@ -255,7 +255,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<UserInfo> update(@PathVariable Long id,
+    public ApiResponse<UserInfo> update(@PathVariable String id,
                                         @RequestBody UserUpdateRequest request) {
         User user = userMapper.selectById(id);
         if (user == null) {
@@ -285,7 +285,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Boolean> delete(@PathVariable Long id) {
+    public ApiResponse<Boolean> delete(@PathVariable String id) {
         User user = userMapper.selectById(id);
         if (user == null) {
             throw new IllegalArgumentException("账号不存在: " + id);

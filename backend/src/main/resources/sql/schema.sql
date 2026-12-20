@@ -1,16 +1,18 @@
 CREATE TABLE IF NOT EXISTS orders (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_code TEXT    NOT NULL,
-    order_line TEXT,
-    work_code  TEXT,
-    created_at TEXT,
-    updated_at TEXT
+    id            TEXT    PRIMARY KEY,
+    order_code    TEXT    NOT NULL,
+    line_no       TEXT    NOT NULL,
+    work_code     TEXT    NOT NULL DEFAULT '',
+    promised_date TEXT    NOT NULL DEFAULT '',
+    customer      TEXT    NOT NULL DEFAULT '',
+    created_at    TEXT,
+    updated_at    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_order_code ON orders (order_code);
 
 CREATE TABLE IF NOT EXISTS users (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    id            TEXT    PRIMARY KEY,
     username      TEXT    NOT NULL UNIQUE,
     password      TEXT    NOT NULL,
     role          TEXT    NOT NULL DEFAULT 'ADMIN',
@@ -27,7 +29,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS roles (
-    code        TEXT PRIMARY KEY,
+    id          TEXT    PRIMARY KEY,
+    code        TEXT    NOT NULL UNIQUE,
     name        TEXT    NOT NULL DEFAULT '',
     description TEXT    NOT NULL DEFAULT '',
     menus       TEXT    NOT NULL DEFAULT '',

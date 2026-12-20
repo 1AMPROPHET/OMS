@@ -31,9 +31,9 @@ export default function RoleSection() {
   const [drafts, setDrafts] = useState({})
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
-  const [editingCode, setEditingCode] = useState(null)
-  const [savingCode, setSavingCode] = useState('')
-  const [savedCode, setSavedCode] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [savingId, setSavingId] = useState('')
+  const [savedId, setSavedId] = useState('')
   const [error, setError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [newRole, setNewRole] = useState(EMPTY_DRAFT)
@@ -51,7 +51,7 @@ export default function RoleSection() {
       const data = await fetchRoles()
       const list = data ?? []
       setRoles(list)
-      setDrafts(Object.fromEntries(list.map((role) => [role.code, role.menus ?? []])))
+      setDrafts(Object.fromEntries(list.map((role) => [role.id, role.menus ?? []])))
     } catch {
       setError(t('role.loadFailed'))
     } finally {
@@ -91,36 +91,36 @@ export default function RoleSection() {
     )
   }, [orderedRoles, roleName, roleDescription, search])
 
-  const openEditor = (code) => {
-    setSavedCode('')
+  const openEditor = (id) => {
+    setSavedId('')
     setError('')
-    setEditingCode(code)
+    setEditingId(id)
   }
 
-  const toggleMenu = (code, key) => {
-    setSavedCode('')
+  const toggleMenu = (id, key) => {
+    setSavedId('')
     setDrafts((prev) => {
-      const current = prev[code] ?? []
+      const current = prev[id] ?? []
       const next = current.includes(key)
         ? current.filter((item) => item !== key)
         : [...current, key]
-      return { ...prev, [code]: next }
+      return { ...prev, [id]: next }
     })
   }
 
-  const save = async (code) => {
-    setSavingCode(code)
+  const save = async (id) => {
+    setSavingId(id)
     setError('')
     try {
-      const menus = MENU_KEYS.filter((key) => (drafts[code] ?? []).includes(key))
-      const result = await updateRoleMenus(code, menus)
-      setDrafts((prev) => ({ ...prev, [code]: result?.menus ?? menus }))
-      setSavedCode(code)
+      const menus = MENU_KEYS.filter((key) => (drafts[id] ?? []).includes(key))
+      const result = await updateRoleMenus(id, menus)
+      setDrafts((prev) => ({ ...prev, [id]: result?.menus ?? menus }))
+      setSavedId(id)
       await outlet?.refreshPermissions?.()
     } catch {
       setError(t('role.saveFailed'))
     } finally {
-      setSavingCode('')
+      setSavingId('')
     }
   }
 
@@ -163,7 +163,7 @@ export default function RoleSection() {
     }
   }
 
-  const editingMenus = editingCode ? drafts[editingCode] ?? [] : []
+  const editingMenus = editingId ? drafts[editingId] ?? [] : []
 
   const openDelete = (role) => {
     setDeleteError('')
@@ -175,7 +175,7 @@ export default function RoleSection() {
     setDeleting(true)
     setDeleteError('')
     try {
-      await deleteRole(deleteTarget.code)
+      await deleteRole(deleteTarget.id)
       setDeleteTarget(null)
       await load()
     } catch (requestError) {
@@ -203,7 +203,7 @@ export default function RoleSection() {
         </Button>
       </div>
 
-      {error && !editingCode ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
+      {error && !editingId ? <p className="mb-4 text-sm text-danger">{error}</p> : null}
       <div className="relative min-h-[240px]">
         {loading ? <Loading label={t('table.loading')} overlay size="lg" /> : null}
         {!loading && visibleRoles.length === 0 ? (
@@ -213,11 +213,11 @@ export default function RoleSection() {
       <div className="grid gap-6 xl:grid-cols-3">
         {visibleRoles.map((role) => {
           const locked = role.code === 'ADMIN'
-          const menus = drafts[role.code] ?? []
+          const menus = drafts[role.id] ?? []
           return (
             <section
               className="flex flex-col rounded-2xl border border-separator bg-[var(--sidebar-surface)] p-6 shadow-[var(--card-shadow)]"
-              key={role.code}
+              key={role.id}
             >
               <header className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -229,7 +229,7 @@ export default function RoleSection() {
                     isDisabled={locked || loading}
                     size="sm"
                     variant="secondary"
-                    onPress={() => openEditor(role.code)}
+                    onPress={() => openEditor(role.id)}
                   >
                     <IconEdit className="size-4" />
                     {t('role.edit')}
@@ -266,7 +266,7 @@ export default function RoleSection() {
                   {t('role.menuCount', { count: menus.length })}
                 </span>
                 <span className="text-xs text-foreground/40">
-                  {locked ? t('role.adminLocked') : savedCode === role.code ? t('role.saved') : ''}
+                  {locked ? t('role.adminLocked') : savedId === role.id ? t('role.saved') : ''}
                 </span>
               </footer>
             </section>
@@ -277,25 +277,25 @@ export default function RoleSection() {
 
       <Drawer
         bodyClassName="relative"
-        description={editingCode ? roleDescription(roles.find((r) => r.code === editingCode) ?? {}) : ''}
+        description={editingId ? roleDescription(roles.find((r) => r.id === editingId) ?? {}) : ''}
         footer={
           <>
             <span className="me-auto text-xs text-foreground/40">
-              {savedCode && savedCode === editingCode ? t('role.saved') : ''}
+              {savedId && savedId === editingId ? t('role.saved') : ''}
             </span>
             <Button
-              isDisabled={!editingCode || savingCode === editingCode}
+              isDisabled={!editingId || savingId === editingId}
               size="sm"
-              onPress={() => save(editingCode)}
+              onPress={() => save(editingId)}
             >
-              {savingCode === editingCode ? t('role.saving') : t('role.save')}
+              {savingId === editingId ? t('role.saving') : t('role.save')}
             </Button>
           </>
         }
-        isOpen={Boolean(editingCode)}
-        title={editingCode ? roleName(roles.find((r) => r.code === editingCode) ?? {}) : ''}
+        isOpen={Boolean(editingId)}
+        title={editingId ? roleName(roles.find((r) => r.id === editingId) ?? {}) : ''}
         onOpenChange={(open) => {
-          if (!open) setEditingCode(null)
+          if (!open) setEditingId(null)
         }}
       >
         {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}
@@ -303,11 +303,11 @@ export default function RoleSection() {
           {MENU_KEYS.map((key) => (
             <Switch
               className="w-full"
-              isDisabled={savingCode === editingCode}
+              isDisabled={savingId === editingId}
               isSelected={editingMenus.includes(key)}
               key={key}
               size="sm"
-              onChange={() => toggleMenu(editingCode, key)}
+              onChange={() => toggleMenu(editingId, key)}
             >
               <Switch.Content className="w-full justify-between">
                 <span>{t(`workspace.menu.${key}`)}</span>
@@ -318,7 +318,7 @@ export default function RoleSection() {
             </Switch>
           ))}
         </div>
-        {savingCode === editingCode ? (
+        {savingId === editingId ? (
           <Loading label={t('role.saving')} overlay />
         ) : null}
       </Drawer>

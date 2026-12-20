@@ -1,12 +1,16 @@
 package com.oms.backend.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.oms.backend.common.ApiResponse;
+import com.oms.backend.common.IdGenerator;
 import com.oms.backend.entity.Order;
 import com.oms.backend.service.OrderService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,47 +21,306 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
 public class OrderController {
 
+    private static final Map<String, String> SORTABLE_COLUMNS = Map.ofEntries(
+            Map.entry("id", "id"),
+            Map.entry("orderCode", "order_code"),
+            Map.entry("lineNo", "line_no"),
+            Map.entry("workCode", "work_code"),
+            Map.entry("promisedDate", "promised_date"),
+            Map.entry("customer", "customer"),
+            Map.entry("createdAt", "created_at"));
+
+    private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9]{8}$");
+    private static final Pattern LINE_NO_PATTERN = Pattern.compile("^\\d+(\\.\\d+)+$");
+    private static final Pattern DATE_PATTERN = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
+
+    private static final String FILTER_PREFIX = "filter.";
+    private static final String FILTER_OP_PREFIX = "filterOp.";
+    private static final String FILTER_TYPE_PREFIX = "filterType.";
+    private static final String FILTER2_PREFIX = "filter2.";
+    private static final String FILTER_OP2_PREFIX = "filterOp2.";
+    private static final String FILTER_TYPE2_PREFIX = "filterType2.";
+    private static final String FILTER_LOGIC_PREFIX = "filterLogic.";
+    private static final String FILTER_IN_PREFIX = "filterIn.";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private final OrderService orderService;
 
     @GetMapping
     public ApiResponse<Page<Order>> page(@RequestParam(defaultValue = "1") long current,
-                                         @RequestParam(defaultValue = "10") long size) {
-        Page<Order> page = orderService.page(new Page<>(current, size),
-                Wrappers.<Order>lambdaQuery().orderByDesc(Order::getId));
-        return ApiResponse.success(page);
+                                         @RequestParam(defaultValue = "10") long size,
+                                         @RequestParam(defaultValue = "true") boolean pagination,
+                                         @RequestParam(required = false) String keyword,
+                                         @RequestParam(required = false) String sortBy,
+                                         @RequestParam(required = false) String sortDirection,
+                                         @RequestParam Map<String, String> params) {
+        boolean ascending = "ascending".equalsIgnoreCase(sortDirection)
+                || "asc".equalsIgnoreCase(sortDirection);
+        String column = StringUtils.hasText(sortBy)
+                ? SORTABLE_COLUMNS.getOrDefault(sortBy, "id")
+                : "id";
+        QueryWrapper<Order> query = Wrappers.<Order>query()
+                .and(StringUtils.hasText(keyword), wrapper -> wrapper
+                        .like("order_code", keyword)
+                        .or().like("line_no", keyword)
+                        .or().like("work_code", keyword)
+                        .or().like("promised_date", keyword)
+                        .or().like("customer", keyword));
+        // 表头列筛选：filter.<列名>=关键字、filterOp.<列名>=匹配方式，第二条件用 filter2./filterOp2.，
+        // filterLogic.<列名>=or 表示两个条件取「或」；列名需在白名单内，避免 SQL 注入
+        params.forEach((key, value) -> {
+            if (!key.startsWith(FILTER_PREFIX) || !StringUtils.hasText(value)) {
+                return;
+            }
+            String field = key.substring(FILTER_PREFIX.length());
+            String filterColumn = SORTABLE_COLUMNS.get(field);
+            if (filterColumn == null) {
+                return;
+            }
+            String type = params.getOrDefault(FILTER_TYPE_PREFIX + field, "text");
+            String operator = params.getOrDefault(FILTER_OP_PREFIX + field, "contains");
+            String secondValue = params.get(FILTER2_PREFIX + field);
+            if (!StringUtils.hasText(secondValue)) {
+                applyColumnFilter(query, filterColumn, type, operator, value.trim());
+                return;
+            }
+            String secondType = params.getOrDefault(FILTER_TYPE2_PREFIX + field, "text");
+            String secondOperator = params.getOrDefault(FILTER_OP2_PREFIX + field, "contains");
+            boolean anyMatch = "or".equalsIgnoreCase(
+                    params.getOrDefault(FILTER_LOGIC_PREFIX + field, "and"));
+            query.and(wrapper -> {
+                appendCondition(wrapper, filterColumn, type, operator, value.trim());
+                if (anyMatch) {
+                    wrapper.or();
+                }
+                appendCondition(wrapper, filterColumn, secondType, secondOperator,
+                        secondValue.trim());
+            });
+        });
+        // 按值筛选：filterIn.<列名>=["SO202601","SO202602"]，值为空字符串表示空白单元格
+        params.forEach((key, value) -> {
+            if (!key.startsWith(FILTER_IN_PREFIX) || !StringUtils.hasText(value)) {
+                return;
+            }
+            String field = key.substring(FILTER_IN_PREFIX.length());
+            String filterColumn = SORTABLE_COLUMNS.get(field);
+            if (filterColumn == null) {
+                return;
+            }
+            List<String> values;
+            try {
+                values = JSON.readValue(value, new TypeReference<List<String>>() {
+                });
+            } catch (Exception error) {
+                return;
+            }
+            if (values.isEmpty()) {
+                return;
+            }
+            List<String> texts = values.stream().filter(StringUtils::hasText).toList();
+            boolean blank = texts.size() != values.size();
+            query.and(wrapper -> {
+                if (blank) {
+                    wrapper.isNull(filterColumn).or().eq(filterColumn, "");
+                    if (!texts.isEmpty()) {
+                        wrapper.or();
+                    }
+                }
+                if (!texts.isEmpty()) {
+                    wrapper.in(filterColumn, texts);
+                }
+            });
+        });
+        query.orderBy(true, StringUtils.hasText(sortBy) && ascending, column);
+        // 不分页模式：一次性返回全部记录，前端配合虚拟滚动渲染
+        if (!pagination) {
+            List<Order> orders = orderService.list(query);
+            Page<Order> result = new Page<>(1, orders.size(), orders.size());
+            result.setRecords(orders);
+            return ApiResponse.success(result);
+        }
+        return ApiResponse.success(orderService.page(new Page<>(current, size), query));
+    }
+
+    // 按值筛选的候选值：返回指定列去重后的值与出现次数
+    @GetMapping("/column-values")
+    public ApiResponse<List<Map<String, Object>>> columnValues(
+            @RequestParam String column,
+            @RequestParam(required = false) String keyword) {
+        String dbColumn = SORTABLE_COLUMNS.get(column);
+        if (dbColumn == null) {
+            return ApiResponse.success(List.of());
+        }
+        QueryWrapper<Order> query = Wrappers.<Order>query()
+                .select(dbColumn + " AS value", "COUNT(*) AS total")
+                .and(StringUtils.hasText(keyword), wrapper -> wrapper
+                        .like("order_code", keyword)
+                        .or().like("line_no", keyword)
+                        .or().like("work_code", keyword)
+                        .or().like("promised_date", keyword)
+                        .or().like("customer", keyword))
+                .groupBy(dbColumn)
+                .orderByDesc("total");
+        return ApiResponse.success(orderService.listMaps(query));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<Order> detail(@PathVariable Long id) {
-        Order order = orderService.getById(id);
-        if (order == null) {
-            throw new IllegalArgumentException("订单不存在: " + id);
-        }
-        return ApiResponse.success(order);
+    public ApiResponse<Order> detail(@PathVariable String id) {
+        return ApiResponse.success(requireOrder(id));
     }
 
     @PostMapping
-    public ApiResponse<Order> create(@Valid @RequestBody Order order) {
-        order.setId(null);
+    public ApiResponse<Order> create(@RequestBody Order request) {
+        Order order = normalize(request);
+        ensureUnique(order.getOrderCode(), order.getLineNo(), null);
+        order.setId(IdGenerator.nextId());
         orderService.save(order);
         return ApiResponse.success(order);
     }
 
     @PutMapping("/{id}")
-    public ApiResponse<Order> update(@PathVariable Long id, @Valid @RequestBody Order order) {
+    public ApiResponse<Order> update(@PathVariable String id, @RequestBody Order request) {
+        requireOrder(id);
+        Order order = normalize(request);
+        ensureUnique(order.getOrderCode(), order.getLineNo(), id);
         order.setId(id);
         orderService.updateById(order);
         return ApiResponse.success(orderService.getById(id));
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
+    public ApiResponse<Boolean> delete(@PathVariable String id) {
+        requireOrder(id);
         orderService.removeById(id);
-        return ApiResponse.success();
+        return ApiResponse.success(true);
+    }
+
+    private Order requireOrder(String id) {
+        Order order = orderService.getById(id);
+        if (order == null) {
+            throw new IllegalArgumentException("订单不存在: " + id);
+        }
+        return order;
+    }
+
+    // 统一清洗并校验字段：订单编码 8 位数字或字母、行号如 1.1、承诺日期 yyyy-MM-dd
+    private Order normalize(Order request) {
+        if (request == null) {
+            throw new IllegalArgumentException("请求参数不能为空");
+        }
+        String orderCode = request.getOrderCode() == null ? "" : request.getOrderCode().trim();
+        if (orderCode.isEmpty()) {
+            throw new IllegalArgumentException("订单编码不能为空");
+        }
+        if (!ORDER_CODE_PATTERN.matcher(orderCode).matches()) {
+            throw new IllegalArgumentException("订单编码必须为8位数字或字母");
+        }
+        String lineNo = request.getLineNo() == null ? "" : request.getLineNo().trim();
+        if (lineNo.isEmpty()) {
+            throw new IllegalArgumentException("行号不能为空");
+        }
+        if (!LINE_NO_PATTERN.matcher(lineNo).matches()) {
+            throw new IllegalArgumentException("行号格式不正确，应为类似 1.1 的格式");
+        }
+        String promisedDate = request.getPromisedDate() == null
+                ? "" : request.getPromisedDate().trim();
+        if (promisedDate.isEmpty()) {
+            throw new IllegalArgumentException("承诺日期不能为空");
+        }
+        if (!DATE_PATTERN.matcher(promisedDate).matches()) {
+            throw new IllegalArgumentException("承诺日期格式必须为 yyyy-MM-dd");
+        }
+        try {
+            LocalDate.parse(promisedDate);
+        } catch (DateTimeParseException error) {
+            throw new IllegalArgumentException("承诺日期不是有效日期");
+        }
+        Order order = new Order();
+        order.setOrderCode(orderCode);
+        order.setLineNo(lineNo);
+        order.setWorkCode(request.getWorkCode() == null ? "" : request.getWorkCode().trim());
+        order.setPromisedDate(promisedDate);
+        order.setCustomer(request.getCustomer() == null ? "" : request.getCustomer().trim());
+        return order;
+    }
+
+    // 订单编码可重复，但相同订单编码下的行号不能重复
+    private void ensureUnique(String orderCode, String lineNo, String excludeId) {
+        Long count = orderService.count(Wrappers.<Order>lambdaQuery()
+                .eq(Order::getOrderCode, orderCode)
+                .eq(Order::getLineNo, lineNo)
+                .ne(excludeId != null, Order::getId, excludeId));
+        if (count != null && count > 0) {
+            throw new IllegalArgumentException("订单编码 " + orderCode + " 下已存在行号 " + lineNo);
+        }
+    }
+
+    // 列筛选：文本按空格拆分为多个关键字（取「或」），数字按比较运算
+    private void applyColumnFilter(QueryWrapper<Order> query, String column, String type,
+                                   String operator, String value) {
+        query.and(wrapper -> appendCondition(wrapper, column, type, operator, value));
+    }
+
+    // 单个条件的查询片段，直接追加到 wrapper；多关键字之间为「或」并用括号包住
+    private void appendCondition(QueryWrapper<Order> wrapper, String column, String type,
+                                 String operator, String value) {
+        List<String> tokens = Arrays.stream(value.split("\\s+"))
+                .filter(StringUtils::hasText)
+                .toList();
+        if (tokens.isEmpty()) {
+            return;
+        }
+        if ("number".equals(type)) {
+            BigDecimal target;
+            try {
+                target = new BigDecimal(tokens.get(0));
+            } catch (NumberFormatException error) {
+                return;
+            }
+            switch (operator) {
+                case "ne" -> wrapper.ne(column, target);
+                case "gt" -> wrapper.gt(column, target);
+                case "ge" -> wrapper.ge(column, target);
+                case "lt" -> wrapper.lt(column, target);
+                case "le" -> wrapper.le(column, target);
+                default -> wrapper.eq(column, target);
+            }
+            return;
+        }
+        if (tokens.size() == 1) {
+            appendTextCondition(wrapper, column, operator, tokens.get(0));
+            return;
+        }
+        wrapper.nested(nested -> {
+            for (int index = 0; index < tokens.size(); index++) {
+                if (index > 0) {
+                    nested.or();
+                }
+                appendTextCondition(nested, column, operator, tokens.get(index));
+            }
+        });
+    }
+
+    private void appendTextCondition(QueryWrapper<Order> wrapper, String column, String operator,
+                                     String token) {
+        switch (operator) {
+            case "equals" -> wrapper.eq(column, token);
+            case "startsWith" -> wrapper.likeRight(column, token);
+            case "endsWith" -> wrapper.likeLeft(column, token);
+            default -> wrapper.like(column, token);
+        }
     }
 }

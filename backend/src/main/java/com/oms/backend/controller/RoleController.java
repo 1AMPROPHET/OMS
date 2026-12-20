@@ -34,15 +34,15 @@ public class RoleController {
         return ApiResponse.success(roleService.create(request));
     }
 
-    @PutMapping("/{code}")
-    public ApiResponse<RoleView> update(@PathVariable String code,
+    @PutMapping("/{id}")
+    public ApiResponse<RoleView> update(@PathVariable String id,
                                         @RequestBody RoleMenusRequest request) {
-        return ApiResponse.success(roleService.update(code, request.getMenus()));
+        return ApiResponse.success(roleService.update(id, request.getMenus()));
     }
 
-    @DeleteMapping("/{code}")
-    public ApiResponse<Void> delete(@PathVariable String code) {
-        roleService.delete(code);
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable String id) {
+        roleService.delete(id);
         return ApiResponse.success();
     }
 }

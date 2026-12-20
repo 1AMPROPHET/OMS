@@ -4,6 +4,7 @@ import { fetchUsers } from '../api'
 import AccountSection from '../pages/AccountSection/AccountSection'
 import HomePage from '../pages/HomePage/HomePage'
 import LoginPage from '../pages/LoginPage/LoginPage'
+import OrderSection from '../pages/OrderSection/OrderSection'
 import RoleSection from '../pages/RoleSection/RoleSection'
 import WorkspacePage from '../pages/WorkspacePage/WorkspacePage'
 import WorkspaceSection from '../pages/WorkspaceSection/WorkspaceSection'
@@ -41,21 +42,28 @@ export default function AppRouter() {
   const handleUserUpdated = useCallback((updated) => {
     if (!updated?.id) return
     setUser((previous) => {
-      if (!previous || String(previous.id) !== String(updated.id)) return previous
+      if (!previous) return previous
+      // 账号 ID 迁移后本地缓存可能仍是旧 ID，这里同时按账号名匹配当前登录用户
+      const sameId = String(previous.id) === String(updated.id)
+      const sameName = Boolean(previous.username) && previous.username === updated.username
+      if (!sameId && !sameName) return previous
       const next = { ...previous, ...updated }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
       return next
     })
   }, [])
 
-  // 进入页面时从后端同步当前账号最新信息，避免本地缓存中的头像等字段过期
+  // 进入页面时从后端同步当前账号最新信息，避免本地缓存中的头像、ID 等字段过期
   useEffect(() => {
     if (!user?.id || !user?.username) return undefined
     let cancelled = false
     fetchUsers({ current: 1, size: 20, keyword: user.username, pagination: true })
       .then((result) => {
         if (cancelled) return
-        const matched = result?.records?.find((item) => String(item.id) === String(user.id))
+        const records = result?.records ?? []
+        const matched =
+          records.find((item) => String(item.id) === String(user.id)) ??
+          records.find((item) => item.username === user.username)
         if (matched) handleUserUpdated(matched)
       })
       .catch(() => {})
@@ -90,6 +98,7 @@ export default function AppRouter() {
       >
         <Route element={<Navigate replace to="/workspace/overview" />} index />
         <Route element={<AccountSection />} path="account" />
+        <Route element={<OrderSection />} path="order" />
         <Route element={<RoleSection />} path="role" />
         <Route element={<WorkspaceSection />} path=":section" />
       </Route>

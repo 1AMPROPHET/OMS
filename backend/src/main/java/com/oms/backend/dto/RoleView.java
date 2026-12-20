@@ -9,6 +9,7 @@ import java.util.List;
 @AllArgsConstructor
 public class RoleView {
 
+    private String id;
     private String code;
     private String name;
     private String description;

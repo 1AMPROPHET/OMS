@@ -12,6 +12,9 @@ import lombok.Data;
 public class Role {
 
     @TableId(type = IdType.INPUT)
+    private String id;
+
+    /** 角色编码：内置角色为 ADMIN/USER/GUEST，账号 role 字段引用该编码 */
     private String code;
 
     private String name;

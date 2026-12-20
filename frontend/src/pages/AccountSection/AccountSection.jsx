@@ -232,7 +232,7 @@ export default function AccountSection() {
       id: 'id',
       header: t('account.id'),
       accessorKey: 'id',
-      width: 80,
+      minWidth: 170,
       align: 'center',
       pinned: 'start',
       allowsSorting: true,

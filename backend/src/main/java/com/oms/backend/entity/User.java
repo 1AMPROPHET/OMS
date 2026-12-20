@@ -11,8 +11,8 @@ import lombok.Data;
 @TableName("users")
 public class User {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
+    @TableId(type = IdType.INPUT)
+    private String id;
 
     private String username;
 

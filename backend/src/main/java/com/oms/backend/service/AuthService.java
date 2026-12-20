@@ -1,6 +1,7 @@
 package com.oms.backend.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.oms.backend.common.IdGenerator;
 import com.oms.backend.dto.UserInfo;
 import com.oms.backend.entity.User;
 import com.oms.backend.mapper.UserMapper;
@@ -45,6 +46,7 @@ public class AuthService {
         }
 
         User user = new User();
+        user.setId(IdGenerator.nextId());
         user.setUsername(name);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setRole(RoleService.ROLE_USER);

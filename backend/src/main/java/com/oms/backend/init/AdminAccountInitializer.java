@@ -1,6 +1,7 @@
 package com.oms.backend.init;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.oms.backend.common.IdGenerator;
 import com.oms.backend.entity.User;
 import com.oms.backend.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -9,9 +10,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
+@Order(4)
 @RequiredArgsConstructor
 public class AdminAccountInitializer implements ApplicationRunner {
 
@@ -32,6 +35,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
         }
 
         User admin = new User();
+        admin.setId(IdGenerator.nextId());
         admin.setUsername(ADMIN_USERNAME);
         admin.setPassword(passwordEncoder.encode(ADMIN_PASSWORD));
         admin.setRole(ADMIN_ROLE);

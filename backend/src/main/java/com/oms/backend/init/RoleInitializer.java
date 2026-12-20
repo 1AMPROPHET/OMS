@@ -4,9 +4,11 @@ import com.oms.backend.service.RoleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
+@Order(3)
 @RequiredArgsConstructor
 public class RoleInitializer implements ApplicationRunner {
 
