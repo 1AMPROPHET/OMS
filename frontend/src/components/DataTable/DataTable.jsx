@@ -29,6 +29,27 @@ import Loading from '../Loading/Loading'
 
 const ALL = '__all__'
 
+// 空数据图标：打开的空盒子
+function EmptyBoxIcon({ className }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M12 22v-9m3.17-10.79a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.66 1.66 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z" />
+      <path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13" />
+      <path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.64 1.64 0 0 0 1.63 0z" />
+    </svg>
+  )
+}
+
 function toText(value) {
   return value === null || value === undefined ? '' : String(value)
 }
@@ -624,6 +645,7 @@ export default function DataTable({
   variant,
   contentClassName,
   scrollContainerClassName,
+  toolbarActions,
   className = '',
 }) {
   const { t } = useTranslation()
@@ -1160,6 +1182,8 @@ export default function DataTable({
           </SearchField>
         ) : null}
 
+        {toolbarActions}
+
         {filters.map((filter) => {
           const selected = filterValues[filter.key]
           const selectedKey = selected === undefined ? ALL : String(selected)
@@ -1569,7 +1593,7 @@ export default function DataTable({
         getRowId={(item) => (item?.__virtualSpacer ? item.id : rowKey(item))}
         renderEmptyState={() => (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-sm text-foreground/50">
-            {loading ? <Loading size="sm" /> : null}
+            {loading ? <Loading size="sm" /> : <EmptyBoxIcon className="size-6 text-foreground/25" />}
             <span>{loading ? t('table.loading') : emptyContent ?? t('table.empty')}</span>
           </div>
         )}

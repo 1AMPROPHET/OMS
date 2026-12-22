@@ -197,15 +197,10 @@ export default function WorkspacePage({ user, onLogout, onUserUpdated }) {
         </aside>
 
         <main className="workspace-main">
-          <div className="flex items-end justify-between gap-6 border-b border-separator pb-5">
-            <div>
-              <h1 className="text-3xl font-black tracking-[-0.04em] sm:text-5xl">
-                {activeLabel}
-              </h1>
-            </div>
-            <span className="hidden items-center gap-1.5 text-sm text-foreground/50 sm:flex">
-              {user.username}
-            </span>
+          <div className="border-b border-separator pb-3">
+            <h1 className="text-2xl font-black tracking-[-0.04em] sm:text-4xl">
+              {activeLabel}
+            </h1>
           </div>
 
           <SectionFade sectionKey={section}>{outletContent}</SectionFade>

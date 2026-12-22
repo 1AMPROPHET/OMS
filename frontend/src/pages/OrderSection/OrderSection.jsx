@@ -278,13 +278,6 @@ export default function OrderSection() {
 
   return (
     <div className="mt-8 flex min-h-0 flex-1 flex-col">
-      <div className="mb-4 flex justify-end">
-        <Button size="sm" onPress={openCreate}>
-          <IconAdd className="size-4" />
-          {t('order.add')}
-        </Button>
-      </div>
-
       <DataTable
         ariaLabel={t('workspace.menu.order')}
         columns={columns}
@@ -323,6 +316,12 @@ export default function OrderSection() {
         }}
         contentClassName="min-w-[1400px]"
         pageSizeOptions={[10, 20, 50]}
+        toolbarActions={
+          <Button size="sm" onPress={openCreate}>
+            <IconAdd className="size-4" />
+            {t('order.add')}
+          </Button>
+        }
       />
 
       <Drawer
