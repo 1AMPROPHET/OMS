@@ -66,6 +66,7 @@ public class IdMigrationInitializer implements ApplicationRunner {
                     work_code     TEXT    NOT NULL DEFAULT '',
                     promised_date TEXT    NOT NULL DEFAULT '',
                     customer      TEXT    NOT NULL DEFAULT '',
+                    order_type    TEXT    NOT NULL DEFAULT 'LY',
                     created_at    TEXT,
                     updated_at    TEXT
                 )
@@ -74,7 +75,7 @@ public class IdMigrationInitializer implements ApplicationRunner {
         List<Object[]> rows = new ArrayList<>();
         try (Statement statement = connection.createStatement();
              ResultSet resultSet = statement.executeQuery("""
-                     SELECT order_code, line_no, work_code, promised_date, customer, created_at, updated_at
+                     SELECT order_code, line_no, work_code, promised_date, customer, order_type, created_at, updated_at
                      FROM orders_legacy
                      """)) {
             while (resultSet.next()) {
@@ -85,14 +86,15 @@ public class IdMigrationInitializer implements ApplicationRunner {
                         nullToEmpty(resultSet.getString("work_code")),
                         nullToEmpty(resultSet.getString("promised_date")),
                         nullToEmpty(resultSet.getString("customer")),
+                        nullToEmpty(resultSet.getString("order_type")),
                         resultSet.getString("created_at"),
                         resultSet.getString("updated_at")
                 });
             }
         }
         try (PreparedStatement statement = connection.prepareStatement("""
-                INSERT INTO orders (id, order_code, line_no, work_code, promised_date, customer, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO orders (id, order_code, line_no, work_code, promised_date, customer, order_type, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)) {
             for (Object[] row : rows) {
                 setRow(statement, row);

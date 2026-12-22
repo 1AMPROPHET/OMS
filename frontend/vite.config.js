@@ -10,6 +10,9 @@ export default defineConfig({
   resolve: {
     alias: {
       // frontend 内的 @heroui-pro/react 只有占位包，真实产物在仓库根 node_modules
+      '@heroui-pro/react/bar-chart': fileURLToPath(
+        new URL('../node_modules/@heroui-pro/react/dist/components/bar-chart/index.js', import.meta.url),
+      ),
       '@heroui-pro/react/data-grid': fileURLToPath(
         new URL('../node_modules/@heroui-pro/react/dist/components/data-grid/index.js', import.meta.url),
       ),

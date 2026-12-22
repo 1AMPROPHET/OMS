@@ -51,6 +51,19 @@ public class OrderSchemaInitializer implements ApplicationRunner {
                         "ALTER TABLE orders ADD COLUMN promised_date TEXT NOT NULL DEFAULT ''");
                 addColumnIfMissing(statement, columns, "customer",
                         "ALTER TABLE orders ADD COLUMN customer TEXT NOT NULL DEFAULT ''");
+                addColumnIfMissing(statement, columns, "order_type",
+                        "ALTER TABLE orders ADD COLUMN order_type TEXT NOT NULL DEFAULT ''");
+                // 历史订单没有类型时随机分配 LY / GS / KS / LS
+                statement.execute("""
+                        UPDATE orders
+                        SET order_type = CASE ABS(RANDOM()) % 4
+                            WHEN 0 THEN 'LY'
+                            WHEN 1 THEN 'GS'
+                            WHEN 2 THEN 'KS'
+                            ELSE 'LS'
+                        END
+                        WHERE order_type IS NULL OR order_type = ''
+                        """);
             }
             try (Statement statement = connection.createStatement()) {
                 // 订单编码可重复，但相同订单编码下的行号不能重复

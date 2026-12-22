@@ -33,7 +33,8 @@ const marqueeItems = ['ORDER FLOW', 'INVENTORY', 'ANALYTICS', 'FULFILLMENT', 'WO
 const marqueeLoop = Array.from({ length: 4 }, () => marqueeItems).flat()
 
 export default function HomePage({ user, onLogin, onLogout, onWorkspace }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const isZh = i18n.language.startsWith('zh')
   const capabilityItems = t('home.capabilities', { returnObjects: true })
 
   // 首页保留滚动能力，仅隐藏页面滚动条
@@ -56,7 +57,13 @@ export default function HomePage({ user, onLogin, onLogout, onWorkspace }) {
 
           <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7">
-              <h1 className="text-[clamp(3.25rem,9vw,8.5rem)] font-black uppercase leading-[0.86] tracking-[-0.05em]">
+              <h1
+                className={`hero-title-enter font-black uppercase leading-[0.86] tracking-[-0.05em] ${
+                  isZh
+                    ? 'text-[clamp(3.25rem,9vw,8.5rem)] lg:text-[clamp(2.75rem,min(8vw,11vh),8.5rem)]'
+                    : 'text-[clamp(2rem,min(4vw,7vh),5rem)]'
+                }`}
+              >
                 {t('home.heroLine1')}
                 <br />
                 <span className="text-foreground/35">{t('home.heroLine2')}</span>
@@ -87,7 +94,7 @@ export default function HomePage({ user, onLogin, onLogout, onWorkspace }) {
               <figure className="group relative overflow-hidden rounded-2xl border border-separator">
                 <img
                   alt="Abstract 3D visual placeholder"
-                  className="aspect-[4/5] w-full object-cover transition duration-[900ms] ease-out group-hover:scale-[1.04]"
+                  className="aspect-[4/5] w-full object-cover transition duration-[900ms] ease-out group-hover:scale-[1.04] lg:max-h-[calc(100vh_-_15rem)]"
                   src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80"
                 />
                 <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black/60 to-transparent p-4 text-[0.65rem] uppercase tracking-[0.25em] text-white/80">

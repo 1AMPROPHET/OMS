@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertDialog, Button, Input, Label, TextField } from '@heroui/react'
+import { AlertDialog, Button, Input, Label, ListBox, Select, TextField } from '@heroui/react'
 import { useTranslation } from 'react-i18next'
 import IconAdd from '~icons/solar/add-linear'
 import IconCalendar from '~icons/solar/calendar-linear'
@@ -18,10 +18,12 @@ import Loading from '../../components/Loading/Loading'
 const ORDER_CODE_PATTERN = /^[A-Za-z0-9]{8}$/
 const LINE_NO_PATTERN = /^\d+(\.\d+)+$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const ORDER_TYPES = ['LY', 'GS', 'KS', 'LS']
 
 const EMPTY_FORM = {
   orderCode: '',
   lineNo: '',
+  type: 'LY',
   workCode: '',
   promisedDate: '',
   customer: '',
@@ -94,6 +96,7 @@ export default function OrderSection() {
     setForm({
       orderCode: order.orderCode ?? '',
       lineNo: order.lineNo ?? '',
+      type: order.type ?? 'LY',
       workCode: order.workCode ?? '',
       promisedDate: order.promisedDate ?? '',
       customer: order.customer ?? '',
@@ -134,6 +137,7 @@ export default function OrderSection() {
     const payload = {
       orderCode: form.orderCode.trim(),
       lineNo: form.lineNo.trim(),
+      type: form.type,
       workCode: form.workCode.trim(),
       promisedDate: form.promisedDate.trim(),
       customer: form.customer.trim(),
@@ -207,6 +211,13 @@ export default function OrderSection() {
       header: t('order.lineNo'),
       accessorKey: 'lineNo',
       minWidth: 110,
+      allowsSorting: true,
+    },
+    {
+      id: 'type',
+      header: t('order.type'),
+      accessorKey: 'type',
+      minWidth: 100,
       allowsSorting: true,
     },
     {
@@ -376,6 +387,30 @@ export default function OrderSection() {
               onChange={(event) => updateField('lineNo', event.target.value)}
             />
           </TextField>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs text-foreground/60">{t('order.typeLabel')}</span>
+            <Select
+              aria-label={t('order.typeLabel')}
+              className="w-full"
+              selectedKey={form.type}
+              onSelectionChange={(key) => updateField('type', String(key))}
+            >
+              <Select.Trigger className="h-9 text-sm">
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox className="text-sm">
+                  {ORDER_TYPES.map((type) => (
+                    <ListBox.Item id={type} key={type} textValue={type}>
+                      {type}
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          </div>
 
           <TextField className="flex flex-col gap-1.5">
             <Label className="text-xs text-foreground/60">{t('order.workCodeLabel')}</Label>

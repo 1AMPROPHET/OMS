@@ -151,6 +151,29 @@ body {
   min-height: 100vh;
 }
 
+/* 首页主标题：刷新或进入页面时从左侧淡入 */
+.hero-title-enter {
+  animation: hero-title-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-title-in {
+  from {
+    opacity: 0;
+    transform: translateX(-3rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-title-enter {
+    animation: none;
+  }
+}
+
 /* 首页：保留滚动，隐藏页面滚动条 */
 html.hide-page-scrollbar {
   scrollbar-width: none;
@@ -180,9 +203,10 @@ html.no-page-scroll .app-shell {
 
 .app-container {
   width: 100%;
-  max-width: 1920px;
+  /* 1080P 下内容宽约占视口 75%，两侧各留约 12.5% 空间，与 4K（含系统缩放）下的观感比例一致 */
+  max-width: clamp(960px, 75vw, 1920px);
   margin-inline: auto;
-  padding-inline: clamp(1rem, 2.5vw, 3rem);
+  padding-inline: clamp(1rem, 2.1vw, 3rem);
 }
 
 .app-header {

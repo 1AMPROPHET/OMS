@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS orders (
     work_code     TEXT    NOT NULL DEFAULT '',
     promised_date TEXT    NOT NULL DEFAULT '',
     customer      TEXT    NOT NULL DEFAULT '',
+    order_type    TEXT    NOT NULL DEFAULT 'LY',
     created_at    TEXT,
     updated_at    TEXT
 );

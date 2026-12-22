@@ -23,8 +23,8 @@ const resources = {
       workspace: {
         menuLabel: '工作台',
         placeholder: '模块内容展示区',
-        collapse: '收起侧边栏',
-        expand: '展开侧边栏',
+        collapse: '收起菜单',
+        expand: '展开菜单',
         menu: {
           overview: '总览',
           order: '订单',
@@ -35,6 +35,14 @@ const resources = {
           setting: '设置',
         },
         noPermission: '当前角色没有可访问的菜单，请联系管理员分配权限',
+      },
+      overview: {
+        orderTrendTitle: '近一年订单数量分布',
+        orderTrendSubtitle: '按月统计过去 12 个月的订单数量',
+        orderTrendMeta: 'Last 12 Months',
+        orderCount: '订单数量',
+        unit: '单',
+        loadFailed: '订单统计加载失败，请稍后重试',
       },
       table: {
         label: '数据表格',
@@ -136,6 +144,8 @@ const resources = {
         id: 'ID',
         orderCode: '订单编码',
         lineNo: '行号',
+        type: '类型',
+        typeLabel: '订单类型',
         workCode: '工单号',
         promisedDate: '承诺日期',
         customer: '客户',
@@ -231,7 +241,7 @@ const resources = {
       },
       home: {
         heroLine1: '订单',
-        heroLine2: '即作品',
+        heroLine2: '管理系统',
         description:
           '以更克制的方式管理复杂业务：清晰的订单流、可靠的协同和可读的数据，让每一次交付都值得被展示。',
         ctaLogin: '登录系统',
@@ -266,8 +276,8 @@ const resources = {
       },
       login: {
         membersArea: 'Members Area',
-        welcomeLine1: 'Welcome',
-        welcomeLine2: 'Back',
+        welcomeLine1: '欢迎',
+        welcomeLine2: '回来',
         description: '登录以进入订单工作台，查看并管理每一笔订单的流转与交付。',
         sectionLabel: 'Login',
         sectionIndex: '02 / 02',
@@ -330,8 +340,8 @@ const resources = {
       workspace: {
         menuLabel: 'Workspace',
         placeholder: 'Module content area',
-        collapse: 'Collapse sidebar',
-        expand: 'Expand sidebar',
+        collapse: 'Collapse menu',
+        expand: 'Expand menu',
         menu: {
           overview: 'Overview',
           order: 'Orders',
@@ -342,6 +352,14 @@ const resources = {
           setting: 'Settings',
         },
         noPermission: 'This role has no accessible menus. Please contact an administrator.',
+      },
+      overview: {
+        orderTrendTitle: 'Orders in the Last 12 Months',
+        orderTrendSubtitle: 'Monthly order count over the past year',
+        orderTrendMeta: 'Last 12 Months',
+        orderCount: 'Orders',
+        unit: 'orders',
+        loadFailed: 'Failed to load order statistics. Please try again later.',
       },
       table: {
         label: 'Data table',
@@ -443,6 +461,8 @@ const resources = {
         id: 'ID',
         orderCode: 'Order Code',
         lineNo: 'Line No.',
+        type: 'Type',
+        typeLabel: 'Order Type',
         workCode: 'Work Order No.',
         promisedDate: 'Promised Date',
         customer: 'Customer',
@@ -538,7 +558,7 @@ const resources = {
       },
       home: {
         heroLine1: 'Order',
-        heroLine2: 'As Craft',
+        heroLine2: 'Management System',
         description:
           'Manage complex operations with restraint: clear order flows, dependable collaboration, and readable data — so every delivery is worth showing.',
         ctaLogin: 'Sign In',
@@ -574,7 +594,7 @@ const resources = {
       login: {
         membersArea: 'Members Area',
         welcomeLine1: 'Welcome',
-        welcomeLine2: 'Back',
+        welcomeLine2: 'back',
         description:
           'Sign in to the order workspace to monitor and manage every order from flow to delivery.',
         sectionLabel: 'Login',

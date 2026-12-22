@@ -59,6 +59,11 @@ export function fetchOrderColumnValues(column, keyword) {
   return alova.Get('/api/orders/column-values', { params })
 }
 
+// 过去 12 个月按月统计的订单数量
+export function fetchOrderMonthlyStats() {
+  return alova.Get('/api/orders/monthly-stats')
+}
+
 export function createOrder(payload) {
   return alova.Post('/api/orders', payload)
 }

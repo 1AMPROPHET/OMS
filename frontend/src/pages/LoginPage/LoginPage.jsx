@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import IconArrowLeft from '~icons/solar/arrow-left-linear'
 import IconEye from '~icons/solar/eye-linear'
 import IconEyeClosed from '~icons/solar/eye-closed-linear'
+import LanguageSwitch from '../../components/LanguageSwitch/LanguageSwitch'
 import { login, register } from '../../api'
 
 const metaItems = ['Secure Access', 'OMS® 2026', 'Authorized Only']
@@ -139,8 +140,11 @@ export default function LoginPage({ onLogin, onBack }) {
         </div>
       </aside>
 
-      <section className="login-form-panel lg:border-l lg:border-separator">
-        <div className="w-full max-w-sm">
+      <section className="login-form-panel relative lg:border-l lg:border-separator">
+        <div className="absolute end-4 top-4 z-10 sm:end-8 sm:top-8">
+          <LanguageSwitch />
+        </div>
+        <div className="w-full max-w-sm pt-10 lg:pt-0">
           <div className="flex items-center justify-between text-[0.65rem] uppercase tracking-[0.3em] text-foreground/40">
             <span>{t(isRegister ? 'login.registerSectionLabel' : 'login.sectionLabel')}</span>
             <span>{t(isRegister ? 'login.registerSectionIndex' : 'login.sectionIndex')}</span>

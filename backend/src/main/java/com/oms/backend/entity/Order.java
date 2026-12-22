@@ -24,6 +24,10 @@ public class Order {
 
     private String customer;
 
+    /** 订单类型：LY / GS / KS / LS */
+    @TableField("order_type")
+    private String type;
+
     @TableField(fill = FieldFill.INSERT)
     private String createdAt;
 

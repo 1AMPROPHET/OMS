@@ -23,10 +23,16 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
 @RestController
@@ -41,7 +47,11 @@ public class OrderController {
             Map.entry("workCode", "work_code"),
             Map.entry("promisedDate", "promised_date"),
             Map.entry("customer", "customer"),
+            Map.entry("type", "order_type"),
             Map.entry("createdAt", "created_at"));
+
+    private static final String[] ORDER_TYPE_CODES = {"LY", "GS", "KS", "LS"};
+    private static final Set<String> ORDER_TYPES = Set.of(ORDER_TYPE_CODES);
 
     private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9]{8}$");
     private static final Pattern LINE_NO_PATTERN = Pattern.compile("^\\d+(\\.\\d+)+$");
@@ -177,6 +187,46 @@ public class OrderController {
         return ApiResponse.success(orderService.listMaps(query));
     }
 
+    // 过去 12 个月（含当前月）按月统计订单数量，并按 LY / GS / KS / LS 四种类型拆分
+    @GetMapping("/monthly-stats")
+    public ApiResponse<List<Map<String, Object>>> monthlyStats() {
+        YearMonth current = YearMonth.now();
+        YearMonth start = current.minusMonths(11);
+        String startDate = start.atDay(1) + " 00:00:00";
+        QueryWrapper<Order> query = Wrappers.<Order>query()
+                .select("substr(created_at, 1, 7) AS month", "order_type AS type", "COUNT(*) AS total")
+                .ge("created_at", startDate)
+                .groupBy("substr(created_at, 1, 7)", "order_type");
+        Map<String, Map<String, Long>> counts = new HashMap<>();
+        for (Map<String, Object> row : orderService.listMaps(query)) {
+            Object month = row.get("month");
+            Object type = row.get("type");
+            Object total = row.get("total");
+            if (month == null || !(total instanceof Number number)) {
+                continue;
+            }
+            String typeKey = type == null ? "" : String.valueOf(type);
+            counts.computeIfAbsent(String.valueOf(month), key -> new HashMap<>())
+                    .merge(typeKey, number.longValue(), Long::sum);
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (int index = 0; index < 12; index++) {
+            String month = start.plusMonths(index).toString();
+            Map<String, Long> monthCounts = counts.getOrDefault(month, Map.of());
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("month", month);
+            long total = 0;
+            for (String code : ORDER_TYPE_CODES) {
+                long value = monthCounts.getOrDefault(code, 0L);
+                item.put(code, value);
+                total += value;
+            }
+            item.put("count", total);
+            result.add(item);
+        }
+        return ApiResponse.success(result);
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<Order> detail(@PathVariable String id) {
         return ApiResponse.success(requireOrder(id));
@@ -193,7 +243,11 @@ public class OrderController {
 
     @PutMapping("/{id}")
     public ApiResponse<Order> update(@PathVariable String id, @RequestBody Order request) {
-        requireOrder(id);
+        Order existing = requireOrder(id);
+        // 未传类型时保留原类型，避免编辑其他字段时被随机覆盖
+        if (request != null && (request.getType() == null || request.getType().trim().isEmpty())) {
+            request.setType(existing.getType());
+        }
         Order order = normalize(request);
         ensureUnique(order.getOrderCode(), order.getLineNo(), id);
         order.setId(id);
@@ -248,12 +302,19 @@ public class OrderController {
         } catch (DateTimeParseException error) {
             throw new IllegalArgumentException("承诺日期不是有效日期");
         }
+        String type = request.getType() == null ? "" : request.getType().trim().toUpperCase();
+        if (type.isEmpty()) {
+            type = ORDER_TYPE_CODES[ThreadLocalRandom.current().nextInt(ORDER_TYPE_CODES.length)];
+        } else if (!ORDER_TYPES.contains(type)) {
+            throw new IllegalArgumentException("订单类型必须为 LY、GS、KS、LS 之一");
+        }
         Order order = new Order();
         order.setOrderCode(orderCode);
         order.setLineNo(lineNo);
         order.setWorkCode(request.getWorkCode() == null ? "" : request.getWorkCode().trim());
         order.setPromisedDate(promisedDate);
         order.setCustomer(request.getCustomer() == null ? "" : request.getCustomer().trim());
+        order.setType(type);
         return order;
     }
 
