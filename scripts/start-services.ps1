@@ -27,6 +27,14 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $backendLog = Join-Path $logDir 'backend.log'
 $frontendLog = Join-Path $logDir 'frontend.log'
 
+# 后端工具链固定使用本地缓存的 JDK 17 与 Maven 3.9.16
+$toolsDir = 'C:\Users\Administrator\.cache\oms-tools'
+$jdkHome = Get-ChildItem -Path $toolsDir -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty FullName
+$mavenHome = Get-ChildItem -Path $toolsDir -Directory -Filter 'apache-maven-3.9.16*' -ErrorAction SilentlyContinue |
+    Select-Object -First 1 -ExpandProperty FullName
+$mavenSettings = Join-Path $toolsDir 'settings.xml'
+
 function Test-Port([int]$Port) {
     return [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
 }
@@ -34,13 +42,27 @@ function Test-Port([int]$Port) {
 if ($Run) {
     # Detached worker mode, invoked by the scheduled task.
     if ($Target -eq 'backend') {
+        if (-not $jdkHome) {
+            throw "JDK 17 not found under $toolsDir"
+        }
+        if (-not $mavenHome) {
+            throw "Maven 3.9.16 not found under $toolsDir"
+        }
+        $env:JAVA_HOME = $jdkHome
+        $env:Path = "$(Join-Path $jdkHome 'bin');$(Join-Path $mavenHome 'bin');$env:Path"
+        $mvn = Join-Path $mavenHome 'bin\mvn.cmd'
+        $mvnArgs = @()
+        if (Test-Path $mavenSettings) {
+            $mvnArgs += @('-s', $mavenSettings)
+        }
+        $mvnArgs += @('-DskipTests', 'spring-boot:run')
         Set-Location $backendDir
         while ($true) {
             if (Test-Port 8080) {
                 Start-Sleep -Seconds 10
                 continue
             }
-            mvn spring-boot:run *> $backendLog
+            & $mvn @mvnArgs *> $backendLog
             Start-Sleep -Seconds 5
         }
     } else {

@@ -27,7 +27,7 @@ public class RoleService {
 
     /** 菜单标识，顺序与前端侧边栏一致 */
     public static final List<String> MENU_KEYS = List.of(
-            "overview", "order", "material", "upload", "account", "role", "setting");
+            "overview", "order", "material", "upload", "modeling", "account", "role", "setting");
 
     private static final Map<String, List<String>> DEFAULT_MENUS;
 
@@ -35,7 +35,7 @@ public class RoleService {
         Map<String, List<String>> defaults = new LinkedHashMap<>();
         defaults.put(ROLE_ADMIN, MENU_KEYS);
         defaults.put(ROLE_USER, List.of(
-                "overview", "order", "material", "upload", "account", "setting"));
+                "overview", "order", "material", "upload", "modeling", "account", "setting"));
         defaults.put(ROLE_GUEST, List.of("overview", "setting"));
         DEFAULT_MENUS = defaults;
     }

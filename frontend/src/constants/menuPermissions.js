@@ -4,6 +4,7 @@ export const MENU_KEYS = [
   'order',
   'material',
   'upload',
+  'modeling',
   'account',
   'role',
   'setting',
@@ -12,7 +13,7 @@ export const MENU_KEYS = [
 // 后端不可用时的兜底权限，与后端默认值保持一致
 export const DEFAULT_ROLE_MENUS = {
   ADMIN: MENU_KEYS,
-  USER: ['overview', 'order', 'material', 'upload', 'account', 'setting'],
+  USER: ['overview', 'order', 'material', 'upload', 'modeling', 'account', 'setting'],
   GUEST: ['overview', 'setting'],
 }
 

@@ -7,6 +7,7 @@ import IconOverview from '~icons/solar/widget-5-linear'
 import IconOrder from '~icons/solar/cart-3-linear'
 import IconMaterial from '~icons/solar/box-linear'
 import IconUpload from '~icons/solar/upload-linear'
+import IconModeling from '~icons/solar/ruler-cross-pen-linear'
 import IconAccount from '~icons/solar/user-circle-linear'
 import IconRole from '~icons/solar/users-group-rounded-linear'
 import IconSetting from '~icons/solar/settings-linear'
@@ -21,6 +22,7 @@ const menuDefs = [
   { key: 'order', icon: IconOrder },
   { key: 'material', icon: IconMaterial },
   { key: 'upload', icon: IconUpload },
+  { key: 'modeling', icon: IconModeling },
   { key: 'account', icon: IconAccount },
   { key: 'role', icon: IconRole },
   { key: 'setting', icon: IconSetting },
