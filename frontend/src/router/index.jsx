@@ -4,6 +4,7 @@ import { fetchUsers } from '../api'
 import AccountSection from '../pages/AccountSection/AccountSection'
 import HomePage from '../pages/HomePage/HomePage'
 import LoginPage from '../pages/LoginPage/LoginPage'
+import ModelingSection from '../pages/ModelingSection/ModelingSection'
 import OrderSection from '../pages/OrderSection/OrderSection'
 import OverviewSection from '../pages/OverviewSection/OverviewSection'
 import RoleSection from '../pages/RoleSection/RoleSection'
@@ -99,6 +100,7 @@ export default function AppRouter() {
       >
         <Route element={<Navigate replace to="/workspace/overview" />} index />
         <Route element={<AccountSection />} path="account" />
+        <Route element={<ModelingSection />} path="modeling" />
         <Route element={<OrderSection />} path="order" />
         <Route element={<OverviewSection />} path="overview" />
         <Route element={<RoleSection />} path="role" />

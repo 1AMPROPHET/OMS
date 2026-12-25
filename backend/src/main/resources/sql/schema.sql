@@ -40,3 +40,28 @@ CREATE TABLE IF NOT EXISTS roles (
     updated_at  TEXT
 );
 
+CREATE TABLE IF NOT EXISTS data_models (
+    id          TEXT    PRIMARY KEY,
+    code        TEXT    NOT NULL UNIQUE,
+    name        TEXT    NOT NULL DEFAULT '',
+    description TEXT    NOT NULL DEFAULT '',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT,
+    updated_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS data_model_attributes (
+    id          TEXT    PRIMARY KEY,
+    model_id    TEXT    NOT NULL,
+    name        TEXT    NOT NULL DEFAULT '',
+    field       TEXT    NOT NULL DEFAULT '',
+    data_type   TEXT    NOT NULL DEFAULT 'text',
+    required    INTEGER NOT NULL DEFAULT 0,
+    description TEXT    NOT NULL DEFAULT '',
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT,
+    updated_at  TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_model_attributes_model ON data_model_attributes (model_id);
+
