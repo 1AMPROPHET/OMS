@@ -13,6 +13,9 @@ export default defineConfig({
       '@heroui-pro/react/bar-chart': fileURLToPath(
         new URL('../node_modules/@heroui-pro/react/dist/components/bar-chart/index.js', import.meta.url),
       ),
+      '@heroui-pro/react/pie-chart': fileURLToPath(
+        new URL('../node_modules/@heroui-pro/react/dist/components/pie-chart/index.js', import.meta.url),
+      ),
       '@heroui-pro/react/data-grid': fileURLToPath(
         new URL('../node_modules/@heroui-pro/react/dist/components/data-grid/index.js', import.meta.url),
       ),

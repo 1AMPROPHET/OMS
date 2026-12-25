@@ -88,6 +88,20 @@ html.glass-light .data-table [data-slot='data-grid'] .table__column {
   outline: none;
 }
 
+/* 所有图表（柱状图、饼图、折线图等）点击后都不绘制浏览器默认焦点边框 */
+[data-slot$='-chart'],
+[data-slot$='-chart']:focus,
+[data-slot$='-chart']:focus-visible,
+[data-slot$='-chart'] *:focus,
+[data-slot$='-chart'] *:focus-visible,
+.recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-wrapper:focus-visible,
+.recharts-wrapper *:focus,
+.recharts-wrapper *:focus-visible {
+  outline: none;
+}
+
 /* 次要按钮文字保持中性色，不随蓝色高亮变化 */
 .button--secondary {
   --button-fg: var(--foreground);
