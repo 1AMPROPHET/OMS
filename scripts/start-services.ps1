@@ -27,13 +27,36 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $backendLog = Join-Path $logDir 'backend.log'
 $frontendLog = Join-Path $logDir 'frontend.log'
 
-# 后端工具链固定使用本地缓存的 JDK 17 与 Maven 3.9.16
-$toolsDir = 'C:\Users\Administrator\.cache\oms-tools'
-$jdkHome = Get-ChildItem -Path $toolsDir -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue |
-    Select-Object -First 1 -ExpandProperty FullName
-$mavenHome = Get-ChildItem -Path $toolsDir -Directory -Filter 'apache-maven-3.9.16*' -ErrorAction SilentlyContinue |
-    Select-Object -First 1 -ExpandProperty FullName
-$mavenSettings = Join-Path $toolsDir 'settings.xml'
+# 工具链解析：优先环境变量，其次本地缓存目录，最后回退到 PATH 中的 java / mvn
+$toolDirs = @(
+    (Join-Path $env:USERPROFILE '.cache\oms-tools'),
+    'C:\Users\Administrator\.cache\oms-tools'
+) | Select-Object -Unique
+
+function Find-ToolDir([string]$Pattern) {
+    foreach ($dir in $toolDirs) {
+        if (Test-Path $dir) {
+            $found = Get-ChildItem -Path $dir -Directory -Filter $Pattern -ErrorAction SilentlyContinue |
+                Select-Object -First 1 -ExpandProperty FullName
+            if ($found) { return $found }
+        }
+    }
+    return $null
+}
+
+$jdkHome = if ($env:OMS_JDK_HOME) {
+    $env:OMS_JDK_HOME
+} elseif ($env:JAVA_HOME) {
+    $env:JAVA_HOME
+} else {
+    Find-ToolDir 'jdk-17*'
+}
+$mavenHome = if ($env:OMS_MAVEN_HOME) { $env:OMS_MAVEN_HOME } else { Find-ToolDir 'apache-maven-*' }
+$mavenSettings = ''
+foreach ($dir in $toolDirs) {
+    $candidate = Join-Path $dir 'settings.xml'
+    if (Test-Path $candidate) { $mavenSettings = $candidate; break }
+}
 
 function Test-Port([int]$Port) {
     return [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
@@ -41,42 +64,84 @@ function Test-Port([int]$Port) {
 
 if ($Run) {
     # Detached worker mode, invoked by the scheduled task.
-    if ($Target -eq 'backend') {
-        if (-not $jdkHome) {
-            throw "JDK 17 not found under $toolsDir"
-        }
-        if (-not $mavenHome) {
-            throw "Maven 3.9.16 not found under $toolsDir"
-        }
-        $env:JAVA_HOME = $jdkHome
-        $env:Path = "$(Join-Path $jdkHome 'bin');$(Join-Path $mavenHome 'bin');$env:Path"
-        $mvn = Join-Path $mavenHome 'bin\mvn.cmd'
-        $mvnArgs = @()
-        if (Test-Path $mavenSettings) {
-            $mvnArgs += @('-s', $mavenSettings)
-        }
-        $mvnArgs += @('-DskipTests', 'spring-boot:run')
-        Set-Location $backendDir
-        while ($true) {
-            if (Test-Port 8080) {
-                Start-Sleep -Seconds 10
-                continue
+    $workerLog = if ($Target -eq 'backend') { $backendLog } else { $frontendLog }
+    try {
+        if ($Target -eq 'backend') {
+            if (-not $jdkHome) {
+                # 从 PATH 中 java 解析真实 JDK 目录（Oracle javapath 是符号链接，需解析目标）
+                $javaCmd = Get-Command java -ErrorAction SilentlyContinue
+                if ($javaCmd) {
+                    $javaPath = $javaCmd.Source
+                    try {
+                        $target = (Get-Item $javaPath).Target
+                        if ($target) { $javaPath = @($target)[0] }
+                    } catch {
+                    }
+                    $candidate = Split-Path -Parent (Split-Path -Parent $javaPath)
+                    if (Test-Path (Join-Path $candidate 'bin\java.exe')) {
+                        $jdkHome = $candidate
+                    }
+                }
             }
-            & $mvn @mvnArgs *> $backendLog
-            Start-Sleep -Seconds 5
+            if (-not $jdkHome) {
+                # 回退扫描常见 JDK 安装目录，优先 JDK 17，其次 20/21
+                $jdkCandidates = @()
+                foreach ($base in @('D:\software\java', 'C:\Program Files\Java', (Join-Path $env:USERPROFILE '.jdks'))) {
+                    if (Test-Path $base) {
+                        $jdkCandidates += Get-ChildItem -Path $base -Directory -ErrorAction SilentlyContinue |
+                            Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') } |
+                            Select-Object -ExpandProperty FullName
+                    }
+                }
+                $jdkHome = $jdkCandidates | Sort-Object {
+                    if ($_ -match 'jdk-?17') { 0 } elseif ($_ -match 'jdk-?2[01]') { 1 } else { 2 }
+                } | Select-Object -First 1
+                if (-not $jdkHome) {
+                    throw 'Java not found: set JAVA_HOME / OMS_JDK_HOME or add java to PATH'
+                }
+            }
+            if (-not $mavenHome) {
+                $mvnCmd = Get-Command mvn -ErrorAction SilentlyContinue
+                if (-not $mvnCmd) {
+                    throw 'Maven not found: set OMS_MAVEN_HOME or add mvn to PATH'
+                }
+                $mvn = $mvnCmd.Source
+            } else {
+                $mvn = Join-Path $mavenHome 'bin\mvn.cmd'
+            }
+            $env:JAVA_HOME = $jdkHome
+            $env:Path = "$(Join-Path $jdkHome 'bin');$(Split-Path -Parent $mvn);$env:Path"
+            $mvnArgs = @()
+            if ($mavenSettings -and (Test-Path $mavenSettings)) {
+                $mvnArgs += @('-s', $mavenSettings)
+            }
+            $mvnArgs += @('-DskipTests', 'spring-boot:run')
+            Set-Location $backendDir
+            while ($true) {
+                if (Test-Port 8080) {
+                    Start-Sleep -Seconds 10
+                    continue
+                }
+                & $mvn @mvnArgs *> $backendLog
+                Start-Sleep -Seconds 5
+            }
+        } else {
+            Set-Location $frontendDir
+            while ($true) {
+                npm run dev *> $frontendLog
+                Start-Sleep -Seconds 5
+            }
         }
-    } else {
-        Set-Location $frontendDir
-        while ($true) {
-            npm run dev *> $frontendLog
-            Start-Sleep -Seconds 5
-        }
+    } catch {
+        $timestamp = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+        Add-Content -Path $workerLog -Value "[$timestamp] [oms] failed to start ${Target}: $($_.Exception.Message)"
+        throw
     }
     return
 }
 
 function Ensure-Task([string]$Name, [string]$Service) {
-    $argLine = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -Run -Target $Service"
+    $argLine = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$scriptPath`" -Run -Target $Service"
     $task = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
     if ($task -and $task.Actions[0].Execute -eq 'powershell.exe' -and $task.Actions[0].Arguments -eq $argLine) {
         return

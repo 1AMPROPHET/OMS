@@ -12,6 +12,21 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS idx_orders_order_code ON orders (order_code);
 
+CREATE TABLE IF NOT EXISTS materials (
+    id          TEXT    PRIMARY KEY,
+    code        TEXT    NOT NULL UNIQUE,
+    description TEXT    NOT NULL DEFAULT '',
+    model_type  TEXT    NOT NULL DEFAULT '',
+    required_date TEXT  NOT NULL DEFAULT '',
+    lt          INTEGER NOT NULL DEFAULT 0,
+    unit        TEXT    NOT NULL DEFAULT '',
+    inventory   INTEGER NOT NULL DEFAULT 0,
+    po          INTEGER NOT NULL DEFAULT 0,
+    pr          INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT,
+    updated_at  TEXT
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id            TEXT    PRIMARY KEY,
     username      TEXT    NOT NULL UNIQUE,

@@ -79,6 +79,64 @@ html.glass-light .data-table [data-slot='data-grid'] .table__column {
   backdrop-filter: blur(var(--glass-blur));
 }
 
+/* Drawer 弹出/收起动画期间保持内容区毛玻璃效果：
+   遮罩层自身不再做 opacity 过渡（父级 opacity < 1 会使子元素的 backdrop-filter 失效），
+   改由伪元素承担遮罩底色的淡入淡出 */
+.drawer__backdrop {
+  background-color: transparent !important;
+  opacity: 1 !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+
+.drawer__backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--backdrop);
+  opacity: 1;
+  transition: opacity 250ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.drawer__backdrop[data-entering='true']::before {
+  opacity: 0;
+}
+
+.drawer__backdrop[data-exiting='true']::before {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+
+/* React Aria 通过 content 根元素上正在运行的动画判断何时卸载 Drawer。
+   面板的退出滑动由 dialog 的 translate 过渡完成，这里给 content 一个无视觉变化的
+   200ms 动画，保证收起动画能完整播放而不是瞬间消失 */
+.drawer__content[data-exiting='true'] {
+  animation: oms-drawer-exit-wait 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes oms-drawer-exit-wait {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer__content[data-exiting='true'] {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer__backdrop::before {
+    transition: none;
+  }
+}
+
 /* 单元格获得焦点（如点击行内的角色下拉）时不再绘制整格蓝色描边 */
 .data-table .table__cell:focus,
 .data-table .table__cell:focus-visible,

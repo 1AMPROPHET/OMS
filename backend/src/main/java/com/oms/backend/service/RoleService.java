@@ -43,18 +43,39 @@ public class RoleService {
     private final RoleMapper roleMapper;
     private final UserMapper userMapper;
 
-    /** 为缺失的内置角色写入默认菜单权限，已存在的不覆盖 */
+    /** 为缺失的内置角色写入默认菜单权限；已存在的内置角色补齐新增的建模菜单 */
     public void initDefaults() {
+        String fullMenus = String.join(",", MENU_KEYS);
+        List<String> legacyUserMenus = List.of(
+                "overview", "order", "material", "upload", "account", "setting");
         DEFAULT_MENUS.forEach((code, menus) -> {
-            if (findByCode(code) == null) {
-                Role role = new Role();
-                role.setId(IdGenerator.nextId());
-                role.setCode(code);
-                role.setName("");
-                role.setDescription("");
-                role.setMenus(String.join(",", menus));
-                role.setBuiltIn(true);
-                roleMapper.insert(role);
+            Role role = findByCode(code);
+            if (role == null) {
+                Role created = new Role();
+                created.setId(IdGenerator.nextId());
+                created.setCode(code);
+                created.setName("");
+                created.setDescription("");
+                created.setMenus(String.join(",", menus));
+                created.setBuiltIn(true);
+                roleMapper.insert(created);
+                return;
+            }
+            // 管理员始终拥有全部菜单，补齐新增的建模菜单
+            if (ROLE_ADMIN.equals(code) && !fullMenus.equals(role.getMenus())) {
+                role.setMenus(fullMenus);
+                roleMapper.updateById(role);
+                return;
+            }
+            // 普通用户仍停留在旧默认菜单时，同步补齐建模菜单
+            if (ROLE_USER.equals(code)) {
+                List<String> current = role.getMenus() == null || role.getMenus().isBlank()
+                        ? List.of()
+                        : Arrays.asList(role.getMenus().split(","));
+                if (current.size() == legacyUserMenus.size() && current.containsAll(legacyUserMenus)) {
+                    role.setMenus(String.join(",", menus));
+                    roleMapper.updateById(role);
+                }
             }
         });
     }
