@@ -42,11 +42,9 @@ public class MaterialSchemaInitializer implements ApplicationRunner {
 
     private Set<String> readColumns(Connection connection, String table) throws SQLException {
         Set<String> columns = new HashSet<>();
-        try (PreparedStatement statement =
-                     connection.prepareStatement("PRAGMA table_info(" + table + ")");
-             ResultSet resultSet = statement.executeQuery()) {
+        try (ResultSet resultSet = connection.getMetaData().getColumns(null, null, table, null)) {
             while (resultSet.next()) {
-                columns.add(resultSet.getString("name"));
+                columns.add(resultSet.getString("COLUMN_NAME").toLowerCase());
             }
         }
         return columns;

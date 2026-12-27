@@ -1,16 +1,17 @@
 <#
-Start the OMS backend (Spring Boot, port 8080) and frontend (Vite, port 5173).
+Start PostgreSQL (port 5432), the OMS backend (Spring Boot, port 8080) and frontend (Vite, port 5173).
 
 Usage:
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-services.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-services.ps1 -Target backend
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-services.ps1 -Target frontend
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-services.ps1 -Target postgres
 
-Each service runs inside a detached scheduled task (OMS-Backend / OMS-Frontend)
+Each service runs inside a detached scheduled task (OMS-Postgres / OMS-Backend / OMS-Frontend)
 so it keeps running after the terminal closes. Logs are written to logs\.
 #>
 param(
-    [ValidateSet('all', 'backend', 'frontend')]
+    [ValidateSet('all', 'backend', 'frontend', 'postgres')]
     [string]$Target = 'all',
     [switch]$Run
 )
@@ -26,6 +27,9 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 $backendLog = Join-Path $logDir 'backend.log'
 $frontendLog = Join-Path $logDir 'frontend.log'
+$postgresLog = Join-Path $logDir 'postgres.log'
+$pgHome = if ($env:OMS_PG_HOME) { $env:OMS_PG_HOME } else { 'D:\software\PostgreSQL' }
+$pgData = Join-Path $pgHome 'data'
 
 # 工具链解析：优先环境变量，其次本地缓存目录，最后回退到 PATH 中的 java / mvn
 $toolDirs = @(
@@ -64,9 +68,24 @@ function Test-Port([int]$Port) {
 
 if ($Run) {
     # Detached worker mode, invoked by the scheduled task.
-    $workerLog = if ($Target -eq 'backend') { $backendLog } else { $frontendLog }
+    $workerLog = if ($Target -eq 'backend') {
+        $backendLog
+    } elseif ($Target -eq 'postgres') {
+        $postgresLog
+    } else {
+        $frontendLog
+    }
     try {
-        if ($Target -eq 'backend') {
+        if ($Target -eq 'postgres') {
+            $postgresExe = Join-Path $pgHome 'bin\postgres.exe'
+            if (-not (Test-Path $postgresExe)) {
+                throw "PostgreSQL not found: $postgresExe (set OMS_PG_HOME)"
+            }
+            Set-Location $pgHome
+            # Redirect native stderr via cmd to avoid PowerShell NativeCommandError on log lines
+            $serverLog = Join-Path $logDir 'postgres-server.log'
+            & cmd.exe /c "`"$postgresExe`" -D `"$pgData`" >> `"$serverLog`" 2>&1"
+        } elseif ($Target -eq 'backend') {
             if (-not $jdkHome) {
                 # 从 PATH 中 java 解析真实 JDK 目录（Oracle javapath 是符号链接，需解析目标）
                 $javaCmd = Get-Command java -ErrorAction SilentlyContinue
@@ -155,7 +174,12 @@ function Ensure-Task([string]$Name, [string]$Service) {
 }
 
 function Start-Service-Task([string]$Name, [int]$Port) {
-    Ensure-Task $Name ($(if ($Name -eq 'OMS-Backend') { 'backend' } else { 'frontend' }))
+    $service = switch ($Name) {
+        'OMS-Backend' { 'backend' }
+        'OMS-Postgres' { 'postgres' }
+        default { 'frontend' }
+    }
+    Ensure-Task $Name $service
     if (Test-Port $Port) {
         Write-Host "[oms] port $Port already listening, skip starting $Name"
         return
@@ -167,6 +191,15 @@ function Start-Service-Task([string]$Name, [int]$Port) {
     }
     Start-ScheduledTask -TaskName $Name
     Write-Host "[oms] starting $Name"
+}
+
+function Wait-Port([int]$Port, [int]$TimeoutSeconds) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if (Test-Port $Port) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
 }
 
 function Wait-Http([string]$Url, [int]$TimeoutSeconds) {
@@ -183,6 +216,12 @@ function Wait-Http([string]$Url, [int]$TimeoutSeconds) {
 }
 
 $results = @()
+
+if ($Target -eq 'all' -or $Target -eq 'backend' -or $Target -eq 'postgres') {
+    Start-Service-Task 'OMS-Postgres' 5432
+    $pgOk = Wait-Port 5432 60
+    $results += [pscustomobject]@{ Service = 'PostgreSQL'; Url = 'localhost:5432'; Ready = $pgOk; Log = $postgresLog }
+}
 
 if ($Target -eq 'all' -or $Target -eq 'backend') {
     Start-Service-Task 'OMS-Backend' 8080

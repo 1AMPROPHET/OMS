@@ -80,9 +80,9 @@ public class MaterialController {
                 : "id";
         QueryWrapper<Material> query = Wrappers.<Material>query()
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
-                        .like("code", keyword)
-                        .or().like("model_type", keyword)
-                        .or().like("description", keyword));
+                        .apply("code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("model_type ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("description ILIKE {0}", "%" + keyword + "%"));
         // 表头列筛选：filter.<列名>=关键字、filterOp.<列名>=匹配方式，第二条件用 filter2./filterOp2.，
         // filterLogic.<列名>=or 表示两个条件取「或」；列名需在白名单内，避免 SQL 注入
         params.forEach((key, value) -> {
@@ -171,9 +171,9 @@ public class MaterialController {
         QueryWrapper<Material> query = Wrappers.<Material>query()
                 .select(dbColumn + " AS value", "COUNT(*) AS total")
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
-                        .like("code", keyword)
-                        .or().like("model_type", keyword)
-                        .or().like("description", keyword))
+                        .apply("code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("model_type ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("description ILIKE {0}", "%" + keyword + "%"))
                 .groupBy(dbColumn)
                 .orderByDesc("total");
         return ApiResponse.success(materialService.listMaps(query));
@@ -342,9 +342,9 @@ public class MaterialController {
                                      String token) {
         switch (operator) {
             case "equals" -> wrapper.eq(column, token);
-            case "startsWith" -> wrapper.likeRight(column, token);
-            case "endsWith" -> wrapper.likeLeft(column, token);
-            default -> wrapper.like(column, token);
+            case "startsWith" -> wrapper.apply(column + " ILIKE {0}", token + "%");
+            case "endsWith" -> wrapper.apply(column + " ILIKE {0}", "%" + token);
+            default -> wrapper.apply(column + " ILIKE {0}", "%" + token + "%");
         }
     }
 }

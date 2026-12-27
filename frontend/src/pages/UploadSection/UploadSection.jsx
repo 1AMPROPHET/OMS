@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import IconDocument from '~icons/solar/document-text-linear'
 import IconRefresh from '~icons/solar/refresh-circle-linear'
 import IconUpload from '~icons/solar/upload-minimalistic-linear'
-import { fetchModels, importModelExcel } from '../../api'
+import { fetchModels, importModelExcel, uploadFileInChunks } from '../../api'
 import Loading from '../../components/Loading/Loading'
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024
+const MAX_FILE_SIZE = 300 * 1024 * 1024
 const ACCEPT = '.xlsx,.xls'
 
 function formatSize(bytes) {
@@ -39,6 +39,7 @@ export default function UploadSection() {
   const [file, setFile] = useState(null)
   const [fileError, setFileError] = useState('')
   const [importing, setImporting] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(null)
   const [result, setResult] = useState(null)
 
   const loadModels = useCallback(async () => {
@@ -106,6 +107,7 @@ export default function UploadSection() {
     if (importing) return
     setFile(null)
     setFileError('')
+    setUploadProgress(null)
     setResult(null)
   }
 
@@ -114,6 +116,7 @@ export default function UploadSection() {
     setSelectedId(null)
     setFile(null)
     setFileError('')
+    setUploadProgress(null)
     setResult(null)
   }
 
@@ -121,8 +124,11 @@ export default function UploadSection() {
     if (!selectedModel || !file || importing) return
     setImporting(true)
     setResult(null)
+    setUploadProgress(null)
     try {
-      const response = await importModelExcel(selectedModel.code, file)
+      // 大文件按 5MB 分片逐片上传，全部分片合并后再发起导入
+      const uploaded = await uploadFileInChunks(file, (progress) => setUploadProgress(progress))
+      const response = await importModelExcel(selectedModel.code, uploaded.fileId)
       const hasCounts =
         response && (response.total !== undefined || response.success !== undefined)
       setResult({
@@ -147,6 +153,7 @@ export default function UploadSection() {
       })
     } finally {
       setImporting(false)
+      setUploadProgress(null)
     }
   }
 
@@ -274,6 +281,32 @@ export default function UploadSection() {
               ) : null}
             </DropZone>
 
+            {importing ? (
+              <div className="mt-4 rounded-xl border border-separator bg-[var(--sidebar-item-focus)] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 text-xs text-foreground/60">
+                  <span>
+                    {uploadProgress
+                      ? uploadProgress.percent >= 100
+                        ? t('excelUpload.uploadingFinalizing')
+                        : t('excelUpload.uploadingProgress', {
+                            current: uploadProgress.uploadedChunks,
+                            total: uploadProgress.totalChunks,
+                          })
+                      : t('excelUpload.uploadingPreparing')}
+                  </span>
+                  <span className="font-mono text-[0.68rem] text-foreground/50">
+                    {uploadProgress?.percent ?? 0}%
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-separator">
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-200"
+                    style={{ width: `${uploadProgress?.percent ?? 0}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-separator pt-5">
               <p className="min-w-0 flex-1 text-xs leading-5 text-foreground/50">
                 {selectedModel && file
@@ -321,8 +354,6 @@ export default function UploadSection() {
                 {result.summary ? <p className="mt-1 opacity-80">{result.summary}</p> : null}
               </div>
             ) : null}
-
-            {importing ? <Loading label={t('excelUpload.importing')} overlay /> : null}
           </section>
         </div>
 

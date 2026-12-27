@@ -5,8 +5,10 @@ spring:
   application:
     name: oms-backend
   datasource:
-    driver-class-name: org.sqlite.JDBC
-    url: jdbc:sqlite:./data/oms.db
+    driver-class-name: org.postgresql.Driver
+    url: ${OMS_DB_URL:jdbc:postgresql://localhost:5432/oms}
+    username: ${OMS_DB_USERNAME:oms}
+    password: ${OMS_DB_PASSWORD:oms123456}
   sql:
     init:
       mode: always

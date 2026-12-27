@@ -84,11 +84,11 @@ public class OrderController {
                 : "id";
         QueryWrapper<Order> query = Wrappers.<Order>query()
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
-                        .like("order_code", keyword)
-                        .or().like("line_no", keyword)
-                        .or().like("work_code", keyword)
-                        .or().like("promised_date", keyword)
-                        .or().like("customer", keyword));
+                        .apply("order_code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("line_no ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("work_code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("promised_date ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("customer ILIKE {0}", "%" + keyword + "%"));
         // 表头列筛选：filter.<列名>=关键字、filterOp.<列名>=匹配方式，第二条件用 filter2./filterOp2.，
         // filterLogic.<列名>=or 表示两个条件取「或」；列名需在白名单内，避免 SQL 注入
         params.forEach((key, value) -> {
@@ -177,11 +177,11 @@ public class OrderController {
         QueryWrapper<Order> query = Wrappers.<Order>query()
                 .select(dbColumn + " AS value", "COUNT(*) AS total")
                 .and(StringUtils.hasText(keyword), wrapper -> wrapper
-                        .like("order_code", keyword)
-                        .or().like("line_no", keyword)
-                        .or().like("work_code", keyword)
-                        .or().like("promised_date", keyword)
-                        .or().like("customer", keyword))
+                        .apply("order_code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("line_no ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("work_code ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("promised_date ILIKE {0}", "%" + keyword + "%")
+                        .or().apply("customer ILIKE {0}", "%" + keyword + "%"))
                 .groupBy(dbColumn)
                 .orderByDesc("total");
         return ApiResponse.success(orderService.listMaps(query));
@@ -379,9 +379,9 @@ public class OrderController {
                                      String token) {
         switch (operator) {
             case "equals" -> wrapper.eq(column, token);
-            case "startsWith" -> wrapper.likeRight(column, token);
-            case "endsWith" -> wrapper.likeLeft(column, token);
-            default -> wrapper.like(column, token);
+            case "startsWith" -> wrapper.apply(column + " ILIKE {0}", token + "%");
+            case "endsWith" -> wrapper.apply(column + " ILIKE {0}", "%" + token);
+            default -> wrapper.apply(column + " ILIKE {0}", "%" + token + "%");
         }
     }
 }

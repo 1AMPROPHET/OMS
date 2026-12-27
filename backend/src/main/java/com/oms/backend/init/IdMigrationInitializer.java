@@ -190,7 +190,7 @@ public class IdMigrationInitializer implements ApplicationRunner {
                     name        TEXT    NOT NULL DEFAULT '',
                     description TEXT    NOT NULL DEFAULT '',
                     menus       TEXT    NOT NULL DEFAULT '',
-                    built_in    INTEGER NOT NULL DEFAULT 0,
+                    built_in    BOOLEAN NOT NULL DEFAULT FALSE,
                     created_at  TEXT,
                     updated_at  TEXT
                 )
@@ -225,7 +225,7 @@ public class IdMigrationInitializer implements ApplicationRunner {
                 statement.setString(3, (String) row[2]);
                 statement.setString(4, (String) row[3]);
                 statement.setString(5, (String) row[4]);
-                statement.setInt(6, (Integer) row[5]);
+                statement.setBoolean(6, ((Integer) row[5]) != 0);
                 statement.setString(7, (String) row[6]);
                 statement.setString(8, (String) row[7]);
                 statement.addBatch();
@@ -238,19 +238,31 @@ public class IdMigrationInitializer implements ApplicationRunner {
     /** 判断表的 id 列是否需要迁移为 TEXT 主键 */
     private boolean needsIdMigration(Connection connection, String table) throws SQLException {
         boolean exists = false;
-        try (PreparedStatement statement = connection.prepareStatement("PRAGMA table_info(" + table + ")");
-             ResultSet resultSet = statement.executeQuery()) {
+        String idType = null;
+        try (ResultSet resultSet = connection.getMetaData().getColumns(null, null, table, null)) {
             while (resultSet.next()) {
                 exists = true;
-                if ("id".equals(resultSet.getString("name"))) {
-                    String type = resultSet.getString("type");
-                    int pk = resultSet.getInt("pk");
-                    return !"TEXT".equalsIgnoreCase(type) || pk != 1;
+                if ("id".equalsIgnoreCase(resultSet.getString("COLUMN_NAME"))) {
+                    idType = resultSet.getString("TYPE_NAME");
                 }
             }
         }
-        // 表存在但没有 id 列（如旧角色表以 code 为主键）时需要迁移
-        return exists;
+        if (!exists) {
+            return false;
+        }
+        if (idType == null) {
+            // 表存在但没有 id 列（如旧角色表以 code 为主键）时需要迁移
+            return true;
+        }
+        boolean idIsPrimaryKey = false;
+        try (ResultSet resultSet = connection.getMetaData().getPrimaryKeys(null, null, table)) {
+            while (resultSet.next()) {
+                if ("id".equalsIgnoreCase(resultSet.getString("COLUMN_NAME"))) {
+                    idIsPrimaryKey = true;
+                }
+            }
+        }
+        return !"TEXT".equalsIgnoreCase(idType) || !idIsPrimaryKey;
     }
 
     private String nextUniqueId(Set<String> usedIds) {

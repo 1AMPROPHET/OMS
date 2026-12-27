@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="OMS">
+  <defs>
+    <linearGradient id="oms-bg" x1="2" y1="1" x2="30" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b53cb"/>
+      <stop offset="0.5" stop-color="#2f79e0"/>
+      <stop offset="1" stop-color="#66cdf6"/>
+    </linearGradient>
+    <radialGradient id="oms-shine" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse"
+      gradientTransform="translate(27 27) scale(20)">
+      <stop offset="0" stop-color="#bfeaff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#bfeaff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="oms-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0.6" dy="0.7" stdDeviation="0.5" flood-color="#0b3a8f" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#oms-bg)"/>
+  <rect width="32" height="32" rx="7" fill="url(#oms-shine)"/>
+  <g
+    fill="#ffffff"
+    font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    font-size="13.5"
+    font-weight="900"
+    font-style="italic"
+    text-anchor="middle"
+  >
+    <!-- S 在最底层 -->
+    <text x="24.7" y="20.7" filter="url(#oms-shadow)">S</text>
+    <!-- M 在中间层，压在 S 之上 -->
+    <text x="16.75" y="20.7" filter="url(#oms-shadow)">M</text>
+    <!-- O 在最上层，压在 M 之上 -->
+    <text x="8.25" y="20.7" filter="url(#oms-shadow)">O</text>
+  </g>
+</svg>
