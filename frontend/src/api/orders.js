@@ -64,6 +64,16 @@ export function fetchOrderMonthlyStats() {
   return alova.Get('/api/orders/monthly-stats')
 }
 
+// 指定月份按天统计的订单数量，按 LY / GS / KS / LS 拆分
+export function fetchOrderDailyStats(month) {
+  return alova.Get('/api/orders/daily-stats', { params: { month } })
+}
+
+// 自定义时间范围统计：跨度 ≤ 30 天返回按天数据，超过 30 天返回按月数据
+export function fetchOrderRangeStats(start, end) {
+  return alova.Get('/api/orders/range-stats', { params: { start, end } })
+}
+
 export function createOrder(payload) {
   return alova.Post('/api/orders', payload)
 }

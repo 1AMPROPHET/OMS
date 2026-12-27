@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -225,6 +226,132 @@ public class OrderController {
             result.add(item);
         }
         return ApiResponse.success(result);
+    }
+
+    // 指定月份按天统计订单数量，并按 LY / GS / KS / LS 四种类型拆分（无订单的日期补 0）
+    @GetMapping("/daily-stats")
+    public ApiResponse<List<Map<String, Object>>> dailyStats(@RequestParam String month) {
+        YearMonth yearMonth;
+        try {
+            yearMonth = YearMonth.parse(month);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("月份格式不正确，应为 yyyy-MM");
+        }
+        String startDate = yearMonth.atDay(1) + " 00:00:00";
+        String endDate = yearMonth.plusMonths(1).atDay(1) + " 00:00:00";
+        QueryWrapper<Order> query = Wrappers.<Order>query()
+                .select("substr(created_at, 1, 10) AS stat_date", "order_type AS type", "COUNT(*) AS total")
+                .ge("created_at", startDate)
+                .lt("created_at", endDate)
+                .groupBy("substr(created_at, 1, 10)", "order_type");
+        Map<String, Map<String, Long>> counts = new HashMap<>();
+        for (Map<String, Object> row : orderService.listMaps(query)) {
+            Object date = row.get("stat_date");
+            Object type = row.get("type");
+            Object total = row.get("total");
+            if (date == null || !(total instanceof Number number)) {
+                continue;
+            }
+            String typeKey = type == null ? "" : String.valueOf(type);
+            counts.computeIfAbsent(String.valueOf(date), key -> new HashMap<>())
+                    .merge(typeKey, number.longValue(), Long::sum);
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        int days = yearMonth.lengthOfMonth();
+        for (int day = 1; day <= days; day++) {
+            String date = yearMonth.atDay(day).toString();
+            Map<String, Long> dayCounts = counts.getOrDefault(date, Map.of());
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("date", date);
+            item.put("day", day);
+            long total = 0;
+            for (String code : ORDER_TYPE_CODES) {
+                long value = dayCounts.getOrDefault(code, 0L);
+                item.put(code, value);
+                total += value;
+            }
+            item.put("count", total);
+            result.add(item);
+        }
+        return ApiResponse.success(result);
+    }
+
+    // 自定义时间范围统计：跨度 ≤ 30 天按天统计，超过 30 天按月统计，均补 0
+    @GetMapping("/range-stats")
+    public ApiResponse<Map<String, Object>> rangeStats(@RequestParam String start,
+                                                       @RequestParam String end) {
+        LocalDate startDate;
+        LocalDate endDate;
+        try {
+            startDate = LocalDate.parse(start);
+            endDate = LocalDate.parse(end);
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("日期格式不正确，应为 yyyy-MM-dd");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("开始日期不能晚于结束日期");
+        }
+        long days = ChronoUnit.DAYS.between(startDate, endDate) + 1;
+        boolean byDay = days <= 30;
+        String startTime = startDate + " 00:00:00";
+        String endTime = endDate.plusDays(1) + " 00:00:00";
+        String bucketExpr = byDay ? "substr(created_at, 1, 10)" : "substr(created_at, 1, 7)";
+        QueryWrapper<Order> query = Wrappers.<Order>query()
+                .select(bucketExpr + " AS bucket", "order_type AS type", "COUNT(*) AS total")
+                .ge("created_at", startTime)
+                .lt("created_at", endTime)
+                .groupBy(bucketExpr, "order_type");
+        Map<String, Map<String, Long>> counts = new HashMap<>();
+        for (Map<String, Object> row : orderService.listMaps(query)) {
+            Object bucket = row.get("bucket");
+            Object type = row.get("type");
+            Object total = row.get("total");
+            if (bucket == null || !(total instanceof Number number)) {
+                continue;
+            }
+            String typeKey = type == null ? "" : String.valueOf(type);
+            counts.computeIfAbsent(String.valueOf(bucket), key -> new HashMap<>())
+                    .merge(typeKey, number.longValue(), Long::sum);
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        if (byDay) {
+            for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(1)) {
+                String key = date.toString();
+                Map<String, Long> bucketCounts = counts.getOrDefault(key, Map.of());
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("date", key);
+                item.put("day", date.getDayOfMonth());
+                putTypeCounts(item, bucketCounts);
+                items.add(item);
+            }
+        } else {
+            YearMonth lastMonth = YearMonth.from(endDate);
+            for (YearMonth month = YearMonth.from(startDate);
+                 !month.isAfter(lastMonth); month = month.plusMonths(1)) {
+                String key = month.toString();
+                Map<String, Long> bucketCounts = counts.getOrDefault(key, Map.of());
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("month", key);
+                putTypeCounts(item, bucketCounts);
+                items.add(item);
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("granularity", byDay ? "day" : "month");
+        result.put("start", startDate.toString());
+        result.put("end", endDate.toString());
+        result.put("items", items);
+        return ApiResponse.success(result);
+    }
+
+    private void putTypeCounts(Map<String, Object> item, Map<String, Long> bucketCounts) {
+        long total = 0;
+        for (String code : ORDER_TYPE_CODES) {
+            long value = bucketCounts.getOrDefault(code, 0L);
+            item.put(code, value);
+            total += value;
+        }
+        item.put("count", total);
     }
 
     @GetMapping("/{id}")

@@ -3,7 +3,9 @@ export {
   createOrder,
   deleteOrder,
   fetchOrderColumnValues,
+  fetchOrderDailyStats,
   fetchOrderMonthlyStats,
+  fetchOrderRangeStats,
   fetchOrders,
   updateOrder,
 } from './orders'
